@@ -1,0 +1,55 @@
+{
+  "overallScore": 100,
+  "band": "S-TIER SAAS CERTIFIED",
+  "pillars": [
+    {
+      "id": "portability",
+      "name": "Multi-App Portability & Zero Coupling",
+      "weight": 20,
+      "rawScore": 100,
+      "weightedPoints": 20,
+      "issues": []
+    },
+    {
+      "id": "auth-merge",
+      "name": "Auth, User Directory, UI & CRDT Merge",
+      "weight": 20,
+      "rawScore": 100,
+      "weightedPoints": 20,
+      "issues": []
+    },
+    {
+      "id": "billing-hmac",
+      "name": "Billing HMAC, Replay & Idempotency",
+      "weight": 20,
+      "rawScore": 100,
+      "weightedPoints": 20,
+      "issues": []
+    },
+    {
+      "id": "entitlements",
+      "name": "Entitlements, Grace Window & Bundles",
+      "weight": 15,
+      "rawScore": 100,
+      "weightedPoints": 15,
+      "issues": []
+    },
+    {
+      "id": "shield-outbox",
+      "name": "Auth Brute-Force Shield, Cost Cap & Outbox",
+      "weight": 15,
+      "rawScore": 100,
+      "weightedPoints": 15,
+      "issues": []
+    },
+    {
+      "id": "rls-gdpr",
+      "name": "2026 RLS, Trigger Security & Zombie-Safe Delete",
+      "weight": 10,
+      "rawScore": 100,
+      "weightedPoints": 10,
+      "issues": []
+    }
+  ],
+  "generatedAt": "2026-12-23T21:52:30.539Z"
+}

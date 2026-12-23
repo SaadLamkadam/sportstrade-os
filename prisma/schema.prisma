@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TradeRole {
+  ADMIN
+  BUYER
+  RETAILER
+  WAREHOUSE
+}
+
+enum LedgerEventType {
+  CONTAINER_RECEIVED
+  STOCK_RESERVED
+  RESERVATION_ALLOCATED
+  WAVE_PICKED
+  ORDER_SHIPPED
+  RETURN_GRADED_RESTOCK
+  CYCLE_COUNT_ADJUSTED
+}
+
+enum ReturnGrade {
+  GRADE_A_RESTOCK
+  GRADE_B_REFURBISH
+  GRADE_C_DEFECT_CLAIM
+  GRADE_D_WRITEOFF
+}
+
+model ProductVariant {
+  id           String                 @id @default(cuid())
+  sku          String
+  title        String
+  category     String
+  hsCode       String
+  size         String
+  color        String
+  warehouseBin String
+  abcZone      String
+  unitCostEur  Decimal                @db.Decimal(19, 4)
+  msrpExVatEur Decimal                @db.Decimal(19, 4)
+  createdAtUtc DateTime               @default(now()) @db.Timestamptz(6)
+  ledgerEvents InventoryLedgerEvent[]
+
+  @@unique([sku, size, color])
+  @@index([abcZone, warehouseBin])
+}
+
+model InventoryLedgerEvent {
+  id             String          @id @default(cuid())
+  idempotencyKey String          @unique
+  payloadHash    String
+  eventType      LedgerEventType
+  quantityDelta  Int
+  reservedDelta  Int             @default(0)
+  allocatedDelta Int             @default(0)
+  referenceId    String
+  actorRole      TradeRole
+  occurredAtUtc  DateTime        @db.Timestamptz(6)
+  variantId      String
+  variant        ProductVariant  @relation(fields: [variantId], references: [id], onDelete: Restrict)
+
+  @@index([variantId, occurredAtUtc])
+}
+
+model Supplier {
+  id                String   @id @default(cuid())
+  code              String   @unique
+  name              String
+  country           String
+  otifPct           Decimal  @db.Decimal(5, 2)
+  leadTimeMeanDays  Decimal  @db.Decimal(6, 2)
+  leadTimeStdDays   Decimal  @db.Decimal(6, 2)
+  defectRatePct     Decimal  @db.Decimal(5, 2)
+  complianceAccPct  Decimal  @db.Decimal(5, 2)
+  tier              String
+  updatedAtUtc      DateTime @db.Timestamptz(6)
+}
+
+model ContainerShipment {
+  id                String   @id @default(cuid())
+  containerNo       String   @unique
+  originPort        String
+  destinationPort   String   @default("MTMAR")
+  etaUtc            DateTime @db.Timestamptz(6)
+  riskScore         Int
+  status            String
+  customsCleared    Boolean  @default(false)
+  checklistJson     Json
+  updatedAtUtc      DateTime @db.Timestamptz(6)
+}
+
+model RetailerCreditAccount {
+  id             String   @id @default(cuid())
+  accountCode    String   @unique
+  name           String
+  country        String
+  creditLimitEur Decimal  @db.Decimal(19, 4)
+  openArEur      Decimal  @db.Decimal(19, 4)
+  overdue60dEur  Decimal  @db.Decimal(19, 4)
+  pendingAlloc   Decimal  @db.Decimal(19, 4)
+  paymentScore   Int
+  onCreditHold   Boolean  @default(false)
+  updatedAtUtc   DateTime @db.Timestamptz(6)
+}
+
+model B2BQuote {
+  id              String   @id @default(cuid())
+  idempotencyKey  String   @unique
+  accountCode     String
+  sku             String
+  quantity        Int
+  pocketPriceEur  Decimal  @db.Decimal(19, 4)
+  pocketMarginPct Decimal  @db.Decimal(6, 2)
+  status          String
+  approvedByRole  String?
+  approvalReason  String?
+  createdAtUtc    DateTime @db.Timestamptz(6)
+}
+
+model ReturnRma {
+  id            String      @id @default(cuid())
+  rmaNumber     String      @unique
+  sku           String
+  size          String
+  color         String
+  quantity      Int
+  grade         ReturnGrade
+  refurbCostEur Decimal     @db.Decimal(19, 4)
+  claimEur      Decimal     @db.Decimal(19, 4)
+  notes         String
+  gradedAtUtc   DateTime    @db.Timestamptz(6)
+}
+
+model AuditLogEntry {
+  seq          Int      @id
+  timestampUtc DateTime @db.Timestamptz(6)
+  actorRole    String
+  action       String
+  entityId     String
+  payloadHash  String
+  prevHash     String
+  entryHash    String   @unique
+}
+
+model FeatureFlag {
+  key           String   @id
+  description   String
+  enabled       Boolean
+  rolloutPct    Int
+  targetRoles   String[]
+  updatedAtUtc  DateTime @db.Timestamptz(6)
+}

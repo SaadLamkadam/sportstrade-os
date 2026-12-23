@@ -1,0 +1,30 @@
+import { z } from "zod";
+import { handleTradeRoute } from "@/lib/api/http";
+import { assertRolePermission, parseRoleHeader } from "@/lib/auth/rbac";
+import { appendAuditEntry } from "@/lib/domain/auditObservabilityFlags";
+import { nowUtc } from "@/lib/domain/errors";
+import { buildPublicSnapshot, getTradeState } from "@/lib/store/tradeStore";
+
+const BodySchema = z.object({
+  key: z.string().min(2),
+  enabled: z.boolean(),
+});
+
+export async function POST(req: Request) {
+  return handleTradeRoute(req, "flags.toggle", async () => {
+    const role = parseRoleHeader(req.headers.get("x-trade-role"));
+    assertRolePermission(role, "flags:toggle");
+    const parsed = BodySchema.parse(await req.json());
+    const state = getTradeState();
+    const flag = state.flags.find((f) => f.key === parsed.key);
+    if (!flag) {
+      throw new Error(`Flag "${parsed.key}" not found.`);
+    }
+    flag.enabled = parsed.enabled;
+    flag.updatedAtUtc = nowUtc();
+    appendAuditEntry(state.auditChain, role, "FEATURE_FLAG_UPDATED", flag.key, {
+      enabled: flag.enabled,
+    });
+    return { flag, snapshot: buildPublicSnapshot() };
+  });
+}

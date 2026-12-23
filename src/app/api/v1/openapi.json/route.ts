@@ -1,0 +1,32 @@
+import { NextResponse } from "next/server";
+import { ERROR_CATALOG } from "@/lib/domain/errors";
+
+export async function GET() {
+  const spec = {
+    openapi: "3.1.0",
+    info: {
+      title: "SportsTrade OS API (Synthetic Malta-EU Reference)",
+      version: "1.0.0",
+      description:
+        "Omnichannel sports import/export, B2B wholesale credit and price waterfall, event-sourced inventory ledger, Hal Far WMS, and B2C fraud shield API. All data is synthetic.",
+    },
+    servers: [{ url: "/api/v1" }],
+    paths: {
+      "/state": { get: { summary: "Get full live synthetic trade state snapshot" } },
+      "/inventory/events": { post: { summary: "Append idempotent event-sourced ledger event (requires Idempotency-Key)" } },
+      "/landed-cost/calculate": { post: { summary: "Calculate exact decimal CIF Malta landed cost across FX and FTA scenarios" } },
+      "/containers/clearance": { post: { summary: "Verify EU/Malta customs checklist gate and clear container to stock" } },
+      "/b2b/quotes": { post: { summary: "Evaluate B2B order against credit exposure and price waterfall margin guardrail" } },
+      "/b2b/quotes/approve": { post: { summary: "Admin-only audited margin/credit guardrail override approval" } },
+      "/replenishment/optimize": { post: { summary: "Run seasonal size-curve forecast and safety-stock/MOQ PO optimizer" } },
+      "/wms/waves": { post: { summary: "Generate serpentine Hal Far WMS pick wave and emit audit record" } },
+      "/returns/grade": { post: { summary: "Grade RMA return into Grade A restock, Grade B refurbish, Grade C supplier claim, or Grade D write-off" } },
+      "/b2c/checkout-screen": { post: { summary: "Score B2C order for chargeback and size-sweep fraud signals" } },
+      "/flags": { post: { summary: "Admin-only feature flag toggle with audit trail" } },
+      "/audit/verify": { get: { summary: "Cryptographically verify the immutable SHA-256 audit hash chain" } },
+      "/observability": { get: { summary: "Return structured metrics counters and recent W3C trace spans" } },
+    },
+    "x-error-catalog": ERROR_CATALOG,
+  };
+  return NextResponse.json(spec, { headers: { "Cache-Control": "public, max-age=300" } });
+}

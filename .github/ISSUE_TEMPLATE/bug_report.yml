@@ -1,0 +1,10 @@
+name: Bug Report
+description: Report a defect in SportsTrade OS
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: Expected vs observed behavior
+    validations:
+      required: true

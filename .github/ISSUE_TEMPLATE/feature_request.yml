@@ -1,0 +1,10 @@
+name: Feature Request
+description: Propose a trade domain or platform enhancement
+body:
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: Problem statement and proposed outcome
+    validations:
+      required: true

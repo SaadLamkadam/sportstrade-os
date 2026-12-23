@@ -1,0 +1,24 @@
+{
+  "name": "@saas/backbone",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Portable, multi-app SaaS backbone (Auth, CRDT State Merge, Stripe Billing, Entitlements, Rate-Limit Shield, Lifecycle Outbox, and Next.js 16 factories).",
+  "exports": {
+    ".": "./src/index.ts",
+    "./core": "./src/core.ts",
+    "./crdt": "./src/crdt.ts",
+    "./crypto": "./src/crypto.ts",
+    "./platform": "./src/platform.ts",
+    "./auth": "./src/auth.ts",
+    "./client": "./src/client.ts",
+    "./ui": "./src/ui.tsx",
+    "./billing": "./src/billing.ts",
+    "./entitlements": "./src/entitlements.ts",
+    "./shield": "./src/shield.ts",
+    "./lifecycle": "./src/lifecycle.ts",
+    "./next": "./src/next.ts",
+    "./certifier": "./src/certifier.ts",
+    "./store-certifier": "./src/store-certifier.ts"
+  }
+}

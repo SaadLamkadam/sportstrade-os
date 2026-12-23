@@ -1,0 +1,69 @@
+export class TradeProblemError extends Error {
+  readonly code: string;
+  readonly status: number;
+  readonly title: string;
+  readonly detail: string;
+
+  constructor(code: string, status: number, title: string, detail: string) {
+    super(`${code} ${title}: ${detail}`);
+    this.name = "TradeProblemError";
+    this.code = code;
+    this.status = status;
+    this.title = title;
+    this.detail = detail;
+  }
+
+  toProblemJson(instance?: string) {
+    return {
+      type: `https://sportstrade-os.example/errors/${this.code.toLowerCase()}`,
+      title: this.title,
+      status: this.status,
+      detail: this.detail,
+      code: this.code,
+      instance: instance ?? "/api/v1",
+      timestampUtc: new Date().toISOString(),
+    };
+  }
+}
+
+export function assertUtcTimestamp(ts: string): string {
+  const trimmed = ts.trim();
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|\+00:00)$/.test(trimmed)) {
+    throw new TradeProblemError(
+      "ST-1008",
+      400,
+      "NON_UTC_TIMESTAMP",
+      `Timestamp "${ts}" must be explicit ISO-8601 UTC (trailing Z or +00:00).`,
+    );
+  }
+  const parsed = Date.parse(trimmed);
+  if (Number.isNaN(parsed)) {
+    throw new TradeProblemError(
+      "ST-1008",
+      400,
+      "NON_UTC_TIMESTAMP",
+      `Timestamp "${ts}" is not a valid calendar date.`,
+    );
+  }
+  return new Date(parsed).toISOString();
+}
+
+export function nowUtc(): string {
+  return new Date().toISOString();
+}
+
+export const ERROR_CATALOG = [
+  { code: "ST-1001", status: 422, name: "INVALID_QUANTITY", meaning: "Ledger delta or order quantity violates integer bounds." },
+  { code: "ST-1002", status: 422, name: "INSUFFICIENT_AVAILABLE_STOCK", meaning: "Reservation or allocation exceeds available SKU-size-color stock." },
+  { code: "ST-1003", status: 400, name: "INVALID_MONETARY_AMOUNT", meaning: "Decimal money string is malformed or violates scale rules." },
+  { code: "ST-1004", status: 422, name: "CURRENCY_MISMATCH", meaning: "Monetary operation attempted across mismatched ISO-4217 currencies." },
+  { code: "ST-1006", status: 400, name: "MISSING_IDEMPOTENCY_KEY", meaning: "Mutating endpoint requires Idempotency-Key header." },
+  { code: "ST-1007", status: 409, name: "IDEMPOTENCY_PAYLOAD_MISMATCH", meaning: "Same Idempotency-Key reused with a different SHA-256 payload digest." },
+  { code: "ST-1008", status: 400, name: "NON_UTC_TIMESTAMP", meaning: "Timestamp must be explicit ISO-8601 UTC (Z or +00:00)." },
+  { code: "ST-1009", status: 409, name: "IMMUTABLE_LEDGER_VIOLATION", meaning: "Attempted update or delete on append-only ledger or audit rows." },
+  { code: "ST-1013", status: 403, name: "FORBIDDEN_ROLE", meaning: "Active RBAC role lacks permission for the requested operation." },
+  { code: "ST-2001", status: 422, name: "CUSTOMS_CHECKLIST_INCOMPLETE", meaning: "Container clearance blocked until all required EU/Malta documents are verified." },
+  { code: "ST-2002", status: 422, name: "CREDIT_LIMIT_EXCEEDED", meaning: "B2B quote breaches retailer credit limit or 60d+ overdue hold." },
+  { code: "ST-2003", status: 422, name: "MARGIN_FLOOR_BREACH", meaning: "B2B pocket margin fell below hard floor without admin override." },
+  { code: "ST-3001", status: 422, name: "FRAUD_BLOCK_HOLD", meaning: "B2C checkout held by deterministic chargeback/size-sweep risk shield." },
+] as const;
