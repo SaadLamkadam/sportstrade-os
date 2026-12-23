@@ -36,14 +36,12 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
   const pathname = usePathname();
   const { role, setRole, theme, cycleTheme, statusMsg, receipt } = useTrade();
   const [toastOpen, setToastOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
-  // Sync Bootstrap 5.3 color mode attribute with TradeProvider theme
   useEffect(() => {
-    const html = document.documentElement;
-    html.setAttribute("data-bs-theme", theme === "dark" ? "dark" : "light");
+    document.documentElement.setAttribute("data-bs-theme", theme === "dark" ? "dark" : "light");
   }, [theme]);
 
-  // Show a brief Bootstrap toast whenever an action updates statusMsg
   useEffect(() => {
     if (!statusMsg || statusMsg.includes("Ready")) return;
     setToastOpen(true);
@@ -111,7 +109,6 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
       </a>
 
       <div className="st-shell">
-        {/* Desktop docked sidebar */}
         <aside className="st-sidebar d-none d-lg-flex flex-column py-3" aria-label="Main menu">
           <div className="px-3 mb-4">
             <Link href="/" className="st-brand">
@@ -122,26 +119,26 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
             </Link>
           </div>
           {renderNav()}
-          <div className="mt-auto px-3 pt-3 border-top small text-body-secondary">
-            <div className="fw-semibold text-body">Malta EU Trade Hub</div>
+          <div className="mt-auto px-3 pt-3 st-sidebar-footer small">
+            <div className="fw-semibold text-white">Malta EU Trade Hub</div>
             <div className="st-mono">SYNTHETIC DEMO</div>
           </div>
         </aside>
 
-        {/* Mobile Bootstrap Offcanvas sidebar */}
         <div
           className="offcanvas offcanvas-start"
           tabIndex={-1}
           id="mobileNavDrawer"
           aria-labelledby="mobileNavDrawerLabel"
+          style={{ backgroundColor: "var(--st-sidebar-bg)", color: "var(--st-sidebar-fg)" }}
         >
-          <div className="offcanvas-header border-bottom">
-            <h2 className="offcanvas-title h5 mb-0" id="mobileNavDrawerLabel">
+          <div className="offcanvas-header" style={{ borderBottom: "1px solid var(--st-sidebar-border)" }}>
+            <h2 className="offcanvas-title h5 mb-0 text-white" id="mobileNavDrawerLabel">
               SportsTrade Menu
             </h2>
             <button
               type="button"
-              className="btn-close"
+              className="btn-close btn-close-white"
               data-bs-dismiss="offcanvas"
               aria-label="Close navigation menu"
             />
@@ -149,9 +146,8 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
           <div className="offcanvas-body px-0">{renderNav()}</div>
         </div>
 
-        {/* Main column */}
         <div className="st-main-col">
-          <header className="st-topbar navbar navbar-expand-lg px-3 px-lg-4 py-2">
+          <header className="st-topbar navbar navbar-expand-lg">
             <div className="d-flex align-items-center gap-2">
               <button
                 type="button"
@@ -179,10 +175,11 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
             </div>
 
             <div className="ms-auto d-flex flex-wrap align-items-center gap-2">
-              {/* Bootstrap Popper Dropdown: Role Switcher */}
               <div className="dropdown">
                 <button
                   type="button"
+                  id="role-dropdown-btn"
+                  data-testid="role-switcher-btn"
                   className="btn btn-outline-secondary dropdown-toggle"
                   data-bs-toggle="dropdown"
                   aria-expanded="false"
@@ -196,6 +193,7 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
                     <li key={r}>
                       <button
                         type="button"
+                        data-role={r}
                         className={`dropdown-item ${role === r ? "active" : ""}`}
                         onClick={() => setRole(r)}
                       >
@@ -209,8 +207,7 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
               <button
                 type="button"
                 className="btn btn-outline-secondary"
-                data-bs-toggle="modal"
-                data-bs-target="#quickGuideModal"
+                onClick={() => setGuideOpen(true)}
               >
                 <HelpCircle size={16} aria-hidden="true" />
                 <span className="d-none d-md-inline">Quick Guide</span>
@@ -244,11 +241,11 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
             </div>
           </header>
 
-          <main id="main" className="container-fluid px-3 px-lg-4 py-4 flex-grow-1">
+          <main id="main" className="container-fluid px-3 px-lg-4 py-3 flex-grow-1">
             {children}
           </main>
 
-          <footer className="border-top bg-body-tertiary px-3 px-lg-4 py-3 mt-auto">
+          <footer className="st-footer mt-auto">
             <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
               <div>
                 <h2 className="h6 mb-1">SportsTrade Malta (Sample Data)</h2>
@@ -272,50 +269,51 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
         </div>
       </div>
 
-      {/* Bootstrap Modal: Plain-English Quick Guide */}
-      <div
-        className="modal fade"
-        id="quickGuideModal"
-        tabIndex={-1}
-        aria-labelledby="quickGuideModalLabel"
-        aria-hidden="true"
-      >
-        <div className="modal-dialog modal-dialog-centered">
-          <div className="modal-content">
-            <div className="modal-header">
-              <h2 className="modal-title h5 mb-0" id="quickGuideModalLabel">
-                How to use SportsTrade in 3 steps
-              </h2>
-              <button
-                type="button"
-                className="btn-close"
-                data-bs-dismiss="modal"
-                aria-label="Close quick guide"
-              />
-            </div>
-            <div className="modal-body">
-              <ol className="mb-0 ps-3">
-                <li className="mb-2">
-                  Pick your view in the top bar (Manager, Import Buyer, Retail Shop, or Warehouse Staff).
-                </li>
-                <li className="mb-2">
-                  Use the left menu to check incoming ships, approve shop discounts, or reserve shoe sizes.
-                </li>
-                <li>
-                  Open the <strong>API Log</strong> drawer anytime to inspect the exact live JSON receipt from each button click.
-                </li>
-              </ol>
-            </div>
-            <div className="modal-footer">
-              <button type="button" className="btn btn-primary" data-bs-dismiss="modal">
-                Got it
-              </button>
+      {guideOpen && (
+        <div
+          className="modal d-block"
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="quickGuideModalLabel"
+          style={{ backgroundColor: "rgba(15, 23, 42, 0.55)" }}
+        >
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content shadow">
+              <div className="modal-header">
+                <h2 className="modal-title h5 mb-0" id="quickGuideModalLabel">
+                  How to use SportsTrade in 3 steps
+                </h2>
+                <button
+                  type="button"
+                  className="btn-close"
+                  aria-label="Close quick guide"
+                  onClick={() => setGuideOpen(false)}
+                />
+              </div>
+              <div className="modal-body">
+                <ol className="mb-0 ps-3">
+                  <li className="mb-2">
+                    Pick your view in the top bar (Manager, Import Buyer, Retail Shop, or Warehouse Staff).
+                  </li>
+                  <li className="mb-2">
+                    Search, filter, sort, export CSV, or add/edit/delete rows directly inside each workspace table.
+                  </li>
+                  <li>
+                    Open the <strong>API Log</strong> drawer anytime to inspect the exact JSON receipt from every action.
+                  </li>
+                </ol>
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-primary" onClick={() => setGuideOpen(false)}>
+                  Got it
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Bootstrap Offcanvas: Technical API Receipt Drawer */}
       {showReceipt && (
         <div
           className="offcanvas offcanvas-end"
@@ -344,7 +342,6 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
         </div>
       )}
 
-      {/* Live Bootstrap Toast notification */}
       <div className="toast-container position-fixed bottom-0 end-0 p-3" style={{ zIndex: 1090 }}>
         <div
           className={`toast ${toastOpen ? "show" : ""}`}

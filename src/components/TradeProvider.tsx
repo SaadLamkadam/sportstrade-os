@@ -158,7 +158,7 @@ interface TradeContextValue {
   callApi: (
     label: string,
     url: string,
-    opts?: { method?: "GET" | "POST"; body?: Record<string, unknown>; idempotencyKey?: string },
+    opts?: { method?: "GET" | "POST" | "PATCH" | "DELETE"; body?: Record<string, unknown>; idempotencyKey?: string },
   ) => Promise<Record<string, unknown>>;
   refresh: () => Promise<void>;
 }
@@ -214,7 +214,7 @@ export function TradeProvider({ children }: { children: ReactNode }) {
       const headers: Record<string, string> = {
         "x-trade-role": role,
       };
-      if (opts?.method === "POST") {
+      if (opts?.method && opts.method !== "GET") {
         headers["content-type"] = "application/json";
         headers["idempotency-key"] = opts.idempotencyKey ?? `ui-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       }

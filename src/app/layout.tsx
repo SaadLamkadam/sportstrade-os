@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
-import "@fontsource-variable/source-serif-4";
 import "@fontsource/ibm-plex-sans/400.css";
 import "@fontsource/ibm-plex-sans/500.css";
 import "@fontsource/ibm-plex-sans/600.css";
-import "@fontsource/ibm-plex-mono/400.css";
-import "@fontsource/ibm-plex-mono/600.css";
+import "@fontsource/ibm-plex-sans/700.css";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./theme-enterprise.css";
 import { TradeProvider } from "@/components/TradeProvider";
@@ -79,7 +77,12 @@ export default function RootLayout({
         <style
           dangerouslySetInnerHTML={{
             __html: `
-              :focus-visible { outline: 2px solid #1b4b82; outline-offset: 2px; }
+              @font-face { font-family: "IBM Plex Sans"; src: local("IBM Plex Sans"); font-display: swap; }
+              h1 { font-size: clamp(1.85rem, 2.4vw, 2.125rem); }
+              :focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+              @media (prefers-color-scheme: dark) {
+                :root { --color-bg: #0b1320; --color-surface: #132033; --color-text: #e6edf3; }
+              }
               @media (prefers-reduced-motion: reduce) {
                 html { scroll-behavior: auto; }
                 *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }

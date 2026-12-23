@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
 
-const BASE_URL = process.env.DEMO_BASE_URL || "http://127.0.0.1:3130";
+const BASE_URL = process.env.DEMO_BASE_URL || "http://127.0.0.1:3135";
 const OUT_DIR = join(process.cwd(), "public/demo");
 const FRAMES_DIR = join(process.cwd(), ".tmp-demo-frames");
 const OUTPUT_MP4 = join(OUT_DIR, "sportstrade-os-90s-demo.mp4");
@@ -24,7 +24,7 @@ async function main() {
         hud = document.createElement("div");
         hud.id = "demo-hud";
         hud.style.cssText =
-          "position:fixed;bottom:16px;right:16px;z-index:9999;background:#1e3a8a;color:#ffffff;padding:8px 14px;font-family:sans-serif;font-size:13px;font-weight:600;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,0.25);";
+          "position:fixed;bottom:16px;right:16px;z-index:9999;background:#0f2744;color:#ffffff;padding:8px 14px;font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:600;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,0.25);";
         document.body.appendChild(hud);
       }
       hud.textContent = t;
@@ -41,43 +41,43 @@ async function main() {
   };
 
   await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
-  const posterSrc = await snap("01-overview", 7.5, "1/6 Overview: Today's Tasks & Stock");
+  const posterSrc = await snap("01-overview", 7.5, "1/6 Overview: Daily Queue & KPIs");
   copyFileSync(posterSrc, POSTER_PNG);
   await page.getByRole("button", { name: /Check Activity Log/i }).click();
   await page.waitForTimeout(400);
   await snap("02-log-ok", 7.5, "1/6 Overview: Activity Log Verified");
 
   await page.goto(`${BASE_URL}/imports`, { waitUntil: "networkidle" });
-  await snap("03-imports", 7.5, "2/6 Incoming Ships: True Cost Per Item");
+  await snap("03-imports", 7.5, "2/6 Incoming Ships: Container CRUD Grid");
   await page.getByRole("button", { name: /Check Missing Papers/i }).click();
   await page.waitForTimeout(400);
-  await snap("04-imports-hold", 7.5, "2/6 Ship Paperwork Checklist Alert");
+  await snap("04-imports-hold", 7.5, "2/6 Customs Paperwork Hold Alert");
 
   await page.goto(`${BASE_URL}/b2b`, { waitUntil: "networkidle" });
-  await page.selectOption("#role-switcher", "retailer");
+  await page.locator("#role-dropdown-btn").click();
+  await page.locator('.dropdown-item[data-role="retailer"]').click();
   await page.getByRole("button", { name: "Approve", exact: true }).first().click();
   await page.waitForTimeout(400);
-  await snap("05-b2b-guard", 7.5, "3/6 Wholesale: Manager Approval Needed");
-  await page.selectOption("#role-switcher", "admin");
+  await snap("05-b2b-guard", 7.5, "3/6 Wholesale: Manager Guardrail Triggered");
+  await page.locator("#role-dropdown-btn").click();
+  await page.locator('.dropdown-item[data-role="admin"]').click();
   await page.getByRole("button", { name: "Approve", exact: true }).first().click();
   await page.waitForTimeout(400);
-  await snap("06-b2b-ok", 7.5, "3/6 Wholesale: Discount Approved");
+  await snap("06-b2b-ok", 7.5, "3/6 Wholesale: Quote Approved");
 
   await page.goto(`${BASE_URL}/inventory`, { waitUntil: "networkidle" });
+  await snap("07-inv", 7.5, "4/6 Stock by Size: Search, Filter & CRUD");
   await page.getByRole("button", { name: /Reserve 5 Pairs/i }).click();
   await page.waitForTimeout(400);
-  await snap("07-inv", 7.5, "4/6 Stock by Size: Reserved Safely");
-  await page.getByRole("button", { name: /Update Reorder Plan/i }).click();
-  await page.waitForTimeout(400);
-  await snap("08-plan", 7.5, "4/6 Smart Reorder Planner");
+  await snap("08-inv-reserve", 7.5, "4/6 Stock Reserved Safely");
 
   await page.goto(`${BASE_URL}/wms`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Send Pick List/i }).click();
   await page.waitForTimeout(400);
-  await snap("09-wms", 7.5, "5/6 Warehouse: Fastest Walking Route");
-  await page.getByRole("button", { name: /Factory Fault/i }).click();
-  await page.waitForTimeout(400);
-  await snap("10-rma", 7.5, "5/6 Returns: Supplier Refund Claim");
+  await snap("09-wms", 7.5, "5/6 Warehouse: Pick Wave Queue CRUD");
+  await page.getByRole("button", { name: /Returns & Shelf Slotting/i }).click();
+  await page.waitForTimeout(300);
+  await snap("10-rma", 7.5, "5/6 Returns Grading & Slotting");
 
   await page.goto(`${BASE_URL}/governance`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Check Suspicious Bulk Order/i }).click();
@@ -120,7 +120,7 @@ async function main() {
   );
 
   rmSync(FRAMES_DIR, { recursive: true, force: true });
-  console.log(`Saved Vuexy 90s demo video + poster to ${OUT_DIR}`);
+  console.log(`Saved updated 90s demo video + poster to ${OUT_DIR}`);
 }
 
 main().catch((err) => {

@@ -530,3 +530,198 @@ export function buildPublicSnapshot() {
     metrics: s.metrics,
   };
 }
+
+export function upsertInventoryVariant(
+  actorRole: string,
+  payload: {
+    sku: string;
+    title: string;
+    category: string;
+    hsCode?: string;
+    size: string;
+    color: string;
+    warehouseBin: string;
+    abcZone: "A" | "B" | "C";
+    unitLandedCostEur?: string;
+    msrpExVatEur: string;
+    onHand?: number;
+    onHandDelta?: number;
+  },
+) {
+  const s = getTradeState();
+  const sku = payload.sku.trim().toUpperCase();
+  const size = payload.size.trim();
+  const color = payload.color.trim();
+  const existing = s.variants.find((v) => v.sku === sku && v.size === size && v.color === color);
+  const ts = nowUtc();
+
+  if (existing) {
+    existing.title = payload.title.trim() || existing.title;
+    existing.category = payload.category.trim() || existing.category;
+    existing.warehouseBin = payload.warehouseBin.trim() || existing.warehouseBin;
+    existing.abcZone = payload.abcZone;
+    existing.msrpExVatEur = payload.msrpExVatEur || existing.msrpExVatEur;
+    if (payload.unitLandedCostEur) existing.unitLandedCostEur = payload.unitLandedCostEur;
+    if (payload.onHandDelta && payload.onHandDelta !== 0) {
+      appendLedgerEvent(s.variants, s.ledgerEvents, {
+        idempotencyKey: `cycle-${sku}-${size}-${color}-${Date.now()}`,
+        eventType: "CYCLE_COUNT_ADJUSTED",
+        sku,
+        size,
+        color,
+        warehouseBin: existing.warehouseBin,
+        quantityDelta: payload.onHandDelta,
+        reservedDelta: 0,
+        allocatedDelta: 0,
+        referenceId: "CRUD-EDIT",
+        actorRole: (actorRole === "buyer" || actorRole === "retailer" || actorRole === "warehouse" ? actorRole : "admin"),
+        occurredAtUtc: ts,
+      });
+    }
+    appendAuditEntry(s.auditChain, actorRole, "VARIANT_UPDATED", `${sku}-${size}`, { color, bin: existing.warehouseBin, delta: payload.onHandDelta ?? 0 }, ts);
+  } else {
+    const newVar: VariantKeyMeta = {
+      sku,
+      title: payload.title.trim(),
+      category: payload.category.trim() || "Footwear",
+      hsCode: payload.hsCode?.trim() || "6404.11.00",
+      size,
+      color,
+      warehouseBin: payload.warehouseBin.trim() || "HF-A01-09",
+      abcZone: payload.abcZone,
+      unitLandedCostEur: payload.unitLandedCostEur || "45.00",
+      msrpExVatEur: payload.msrpExVatEur || "119.00",
+    };
+    s.variants.push(newVar);
+    const initialQty = Math.max(0, Number(payload.onHand ?? 0));
+    if (initialQty > 0) {
+      appendLedgerEvent(s.variants, s.ledgerEvents, {
+        idempotencyKey: `create-${sku}-${size}-${color}-${Date.now()}`,
+        eventType: "CONTAINER_RECEIVED",
+        sku,
+        size,
+        color,
+        warehouseBin: newVar.warehouseBin,
+        quantityDelta: initialQty,
+        reservedDelta: 0,
+        allocatedDelta: 0,
+        referenceId: "CRUD-CREATE",
+        actorRole: (actorRole === "buyer" || actorRole === "retailer" || actorRole === "warehouse" ? actorRole : "admin"),
+        occurredAtUtc: ts,
+      });
+    }
+    appendAuditEntry(s.auditChain, actorRole, "VARIANT_CREATED", `${sku}-${size}`, { color, initialQty }, ts);
+  }
+}
+
+export function deleteInventoryVariant(
+  actorRole: string,
+  key: { sku: string; size: string; color: string },
+) {
+  const s = getTradeState();
+  s.variants = s.variants.filter((v) => !(v.sku === key.sku && v.size === key.size && v.color === key.color));
+  s.ledgerEvents = s.ledgerEvents.filter((e) => !(e.sku === key.sku && e.size === key.size && e.color === key.color));
+  appendAuditEntry(s.auditChain, actorRole, "VARIANT_ARCHIVED", `${key.sku}-${key.size}`, { color: key.color }, nowUtc());
+}
+
+export function upsertContainer(
+  actorRole: string,
+  payload: {
+    containerNo: string;
+    vessel: string;
+    originPort: string;
+    routeFlag?: ContainerShipment["routeFlag"];
+    etaUtc?: string;
+    dwellHours?: number;
+    verifyAllDocs?: boolean;
+  },
+) {
+  const s = getTradeState();
+  const containerNo = payload.containerNo.trim();
+  const existing = s.containers.find((c) => c.containerNo === containerNo);
+  const ts = nowUtc();
+
+  if (existing) {
+    existing.vessel = payload.vessel.trim() || existing.vessel;
+    existing.originPort = payload.originPort.trim() || existing.originPort;
+    if (payload.routeFlag) existing.routeFlag = payload.routeFlag;
+    if (payload.etaUtc) existing.etaUtc = payload.etaUtc;
+    if (typeof payload.dwellHours === "number") existing.dwellHours = payload.dwellHours;
+    if (payload.verifyAllDocs) {
+      existing.documents = existing.documents.map((d) => ({ ...d, verified: true, reference: d.reference === "PENDING" || d.reference === "DRAFT" ? `VER-${d.code}` : d.reference }));
+      existing.customsCleared = true;
+    }
+    appendAuditEntry(s.auditChain, actorRole, "CONTAINER_SAVED", containerNo, { vessel: existing.vessel, cleared: existing.customsCleared }, ts);
+  } else {
+    s.containers.unshift({
+      containerNo,
+      vessel: payload.vessel.trim() || "Med Feeder Atlas",
+      originPort: payload.originPort.trim() || "PTLEI (Leixoes)",
+      destinationPort: "MTMAR",
+      routeFlag: payload.routeFlag ?? "MED_FEEDER_DIRECT",
+      etaUtc: payload.etaUtc ?? "2027-01-12T10:00:00.000Z",
+      dwellHours: typeof payload.dwellHours === "number" ? payload.dwellHours : 16,
+      weatherStrikeAlert: false,
+      openB2BReservationsImpacted: 0,
+      customsCleared: Boolean(payload.verifyAllDocs),
+      documents: [
+        { code: "CI", label: "Commercial Invoice", required: true, verified: true, reference: "CI-NEW-101" },
+        { code: "PL", label: "Packing List", required: true, verified: true, reference: "PL-NEW-101" },
+        { code: "BL", label: "Bill of Lading", required: true, verified: Boolean(payload.verifyAllDocs), reference: payload.verifyAllDocs ? "BL-VERIFIED" : "PENDING" },
+        { code: "TARIC", label: "HS TARIC Classification", required: true, verified: true, reference: "6404.11.00" },
+        { code: "EUR1", label: "Certificate of Origin / EUR.1", required: true, verified: Boolean(payload.verifyAllDocs), reference: payload.verifyAllDocs ? "EUR1-VERIFIED" : "PENDING" },
+        { code: "SAD", label: "Malta SAD Import Entry", required: true, verified: Boolean(payload.verifyAllDocs), reference: payload.verifyAllDocs ? "SAD-VERIFIED" : "DRAFT" },
+      ],
+    });
+    appendAuditEntry(s.auditChain, actorRole, "CONTAINER_SAVED", containerNo, { vessel: payload.vessel, created: true }, ts);
+  }
+}
+
+export function deleteContainer(actorRole: string, containerNo: string) {
+  const s = getTradeState();
+  s.containers = s.containers.filter((c) => c.containerNo !== containerNo);
+  appendAuditEntry(s.auditChain, actorRole, "CONTAINER_REMOVED", containerNo, {}, nowUtc());
+}
+
+export function updateQuote(
+  actorRole: string,
+  payload: {
+    id: string;
+    quantity?: number;
+    pocketPriceEur?: string;
+    pocketMarginPct?: number;
+    status?: B2BQuoteRecord["status"];
+  },
+) {
+  const s = getTradeState();
+  const q = s.quotes.find((item) => item.id === payload.id);
+  if (!q) return;
+  if (typeof payload.quantity === "number" && payload.quantity > 0) q.quantity = payload.quantity;
+  if (payload.pocketPriceEur) q.pocketPriceEur = payload.pocketPriceEur;
+  if (typeof payload.pocketMarginPct === "number") q.pocketMarginPct = payload.pocketMarginPct;
+  if (payload.status) q.status = payload.status;
+  appendAuditEntry(s.auditChain, actorRole, "B2B_QUOTE_UPDATED", q.id, { qty: q.quantity, status: q.status }, nowUtc());
+}
+
+export function deleteQuote(actorRole: string, id: string) {
+  const s = getTradeState();
+  s.quotes = s.quotes.filter((item) => item.id !== id);
+  appendAuditEntry(s.auditChain, actorRole, "B2B_QUOTE_CANCELLED", id, {}, nowUtc());
+}
+
+export function upsertPickTask(actorRole: string, payload: PickTask) {
+  const s = getTradeState();
+  const idx = s.pickTasks.findIndex((p) => p.orderId === payload.orderId && p.sku === payload.sku);
+  if (idx >= 0) {
+    s.pickTasks[idx] = { ...s.pickTasks[idx], ...payload };
+  } else {
+    s.pickTasks.push(payload);
+  }
+  appendAuditEntry(s.auditChain, actorRole, "PICK_LINE_SAVED", `${payload.orderId}-${payload.sku}`, { bin: payload.warehouseBin, qty: payload.qty }, nowUtc());
+}
+
+export function deletePickTask(actorRole: string, orderId: string, sku: string) {
+  const s = getTradeState();
+  s.pickTasks = s.pickTasks.filter((p) => !(p.orderId === orderId && p.sku === sku));
+  appendAuditEntry(s.auditChain, actorRole, "PICK_LINE_REMOVED", `${orderId}-${sku}`, {}, nowUtc());
+}

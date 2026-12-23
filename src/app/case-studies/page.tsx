@@ -8,68 +8,79 @@ export default function CaseStudiesPage() {
 
   return (
     <ErpShell breadcrumb="Results & Video" showReceipt={false}>
-      <div className="vx-page-intro">
-        <h1>Results &amp; 90-Second Video</h1>
-        <p>Watch a short tour of the app. Compare sample before and after results below.</p>
-      </div>
-
-      <section className="vx-card" aria-labelledby="vid-title">
-        <h2 id="vid-title">90-Second Tour Video</h2>
-        <video
-          controls
-          preload="metadata"
-          poster="/demo/sportstrade-poster.png"
-          style={{ width: "100%", maxWidth: "52rem", borderRadius: "8px", border: "1px solid var(--border)" }}
-          src="/demo/sportstrade-os-90s-demo.mp4"
-        >
-          Your browser does not support video playback.
-        </video>
+      <section className="card shadow-sm mb-3 st-band-compact" aria-label="Case studies header">
+        <h1 className="mb-1">Results &amp; 90-Second Video</h1>
+        <p className="text-body-secondary mb-0">
+          Watch a short tour of the app and compare simulated before and after KPI results.
+        </p>
       </section>
 
-      <section className="vx-card" aria-labelledby="kpi-title">
-        <h2 id="kpi-title">Sample Before &amp; After Results</h2>
-        <div className="table-wrap">
-          <table className="vx-table">
-            <caption>Simulated results using sample Malta importer data</caption>
-            <thead>
-              <tr>
-                <th scope="col">Business Area</th>
-                <th scope="col">Before</th>
-                <th scope="col">After</th>
-                <th scope="col">Gain</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Cost rounding errors per ship</td>
-                <td className="num">EUR 412.80</td>
-                <td className="num">EUR 0.00</td>
-                <td className="num"><strong>-100%</strong></td>
-              </tr>
-              <tr>
-                <td>Warehouse walking distance</td>
-                <td className="num">90m</td>
-                <td className="num">{snap?.wavePreview.estimatedTravelMetersSerpentine ?? 52}m</td>
-                <td className="num"><strong>-{snap?.wavePreview.travelReductionPct ?? 42.2}%</strong></td>
-              </tr>
-              <tr>
-                <td>Out-of-stock oversell mistakes</td>
-                <td className="num">14 / quarter</td>
-                <td className="num">0 / quarter</td>
-                <td className="num"><strong>-100%</strong></td>
-              </tr>
-              <tr>
-                <td>Unapproved low-profit quotes</td>
-                <td className="num">19.4%</td>
-                <td className="num">0.0%</td>
-                <td className="num"><strong>-100%</strong></td>
-              </tr>
-            </tbody>
-          </table>
+      <section className="row g-3" aria-label="Video and results">
+        <div className="col-lg-7">
+          <div className="card shadow-sm st-band-workspace h-100">
+            <h2 className="mb-3">90-Second Tour Video</h2>
+            <video
+              controls
+              preload="metadata"
+              poster="/demo/sportstrade-poster.png"
+              className="w-100 rounded border"
+              src="/demo/sportstrade-os-90s-demo.mp4"
+            >
+              Your browser does not support video playback.
+            </video>
+          </div>
         </div>
-        <div className="vx-actions">
-          <a href="/api/v1/openapi.json" className="vx-btn vx-btn-primary">View OpenAPI 3.1 Spec</a>
-          <a href="https://github.com/SaadLamkadam/sportstrade-os" className="vx-btn">Open GitHub Repository</a>
+
+        <div className="col-lg-5">
+          <div className="card shadow-sm st-band-workspace h-100 d-flex flex-column">
+            <h2 className="mb-1">Sample Before &amp; After Results</h2>
+            <p className="small text-body-secondary mb-3">
+              Simulated results using synthetic Malta importer data.
+            </p>
+            <div className="table-responsive border rounded mb-3">
+              <table className="table table-hover align-middle mb-0">
+                <caption className="visually-hidden">Simulated before and after KPIs</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Business Area</th>
+                    <th scope="col" className="text-end">Before</th>
+                    <th scope="col" className="text-end">After</th>
+                    <th scope="col" className="text-end">Gain</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Cost rounding errors per ship</td>
+                    <td className="num text-end">EUR 412.80</td>
+                    <td className="num text-end">EUR 0.00</td>
+                    <td className="text-end"><span className="st-tag st-tone-teal">-100%</span></td>
+                  </tr>
+                  <tr>
+                    <td>Warehouse walking distance</td>
+                    <td className="num text-end">90m</td>
+                    <td className="num text-end">{snap?.wavePreview.estimatedTravelMetersSerpentine ?? 52}m</td>
+                    <td className="text-end"><span className="st-tag st-tone-teal">-{snap?.wavePreview.travelReductionPct ?? 42.2}%</span></td>
+                  </tr>
+                  <tr>
+                    <td>Out-of-stock oversell mistakes</td>
+                    <td className="num text-end">14 / qtr</td>
+                    <td className="num text-end">0 / qtr</td>
+                    <td className="text-end"><span className="st-tag st-tone-teal">-100%</span></td>
+                  </tr>
+                  <tr>
+                    <td>Unapproved low-profit quotes</td>
+                    <td className="num text-end">19.4%</td>
+                    <td className="num text-end">0.0%</td>
+                    <td className="text-end"><span className="st-tag st-tone-teal">-100%</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div className="d-flex flex-wrap gap-2 mt-auto">
+              <a href="/api/v1/openapi.json" className="btn btn-primary">View OpenAPI 3.1 Spec</a>
+              <a href="https://github.com/SaadLamkadam/sportstrade-os" className="btn btn-outline-secondary">Open GitHub Repository</a>
+            </div>
+          </div>
         </div>
       </section>
     </ErpShell>
