@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Layers } from "lucide-react";
 import { ErpShell } from "@/components/ErpShell";
 import { useTrade } from "@/components/TradeProvider";
 
@@ -15,199 +14,185 @@ interface ReplenishResult {
   sizeCurveBreakdown: Array<{ size: string; weightPct: number; units: number }>;
 }
 
+const DEFAULT_PLAN: ReplenishResult = {
+  sku: "RUN-CARB-01",
+  safetyStockUnits: 145,
+  reorderPointUnits: 787,
+  snappedPoQty: 984,
+  estimatedCbm: 10.82,
+  containerFillPct40Hc: 16.0,
+  sizeCurveBreakdown: [
+    { size: "EU 39", weightPct: 8, units: 79 },
+    { size: "EU 40", weightPct: 13, units: 128 },
+    { size: "EU 41", weightPct: 19, units: 187 },
+    { size: "EU 42", weightPct: 24, units: 236 },
+    { size: "EU 43", weightPct: 18, units: 177 },
+    { size: "EU 44", weightPct: 12, units: 118 },
+    { size: "EU 45", weightPct: 6, units: 59 },
+  ],
+};
+
 export default function InventoryPage() {
   const { snap, loading, callApi } = useTrade();
   const [filter, setFilter] = useState("");
   const [category, setCategory] = useState<"Footwear" | "Padel" | "Triathlon" | "Football">("Footwear");
   const [monthIdx, setMonthIdx] = useState(8);
-  const [zScore, setZScore] = useState(1.65);
-  const [opt, setOpt] = useState<ReplenishResult | null>(null);
+  const [opt, setOpt] = useState<ReplenishResult>(DEFAULT_PLAN);
+  const [note, setNote] = useState<string | null>(null);
 
   const q = filter.trim().toLowerCase();
   const rows = (snap?.inventory ?? []).filter(
     (v) => !q || `${v.sku} ${v.title} ${v.size} ${v.color} ${v.category}`.toLowerCase().includes(q),
   );
 
-  const runOptimize = async () => {
-    const res = await callApi("Run seasonal replenishment optimizer", "/api/v1/replenishment/optimize", {
+  const reserveFive = async () => {
+    const res = await callApi("Reserve 5 pairs EU 42", "/api/v1/inventory/events", {
       method: "POST",
-      body: { category, monthIndex0to11: monthIdx, serviceLevelZ: zScore, currentAvailable: 140, inTransit: 80 },
+      idempotencyKey: "demo-reserve-eu42-5",
+      body: {
+        eventType: "STOCK_RESERVED",
+        sku: "RUN-CARB-01",
+        size: "EU 42",
+        color: "Harbor Teal",
+        warehouseBin: "HF-A01-02",
+        quantityDelta: 0,
+        reservedDelta: 5,
+        allocatedDelta: 0,
+        referenceId: "ORD-DEMO-42",
+      },
+    });
+    if (res.replayed) {
+      setNote("Already reserved! Duplicate click safely ignored so stock is never double-booked.");
+    } else {
+      setNote("Reserved 5 pairs of EU 42 Running Shoes for Order ORD-DEMO-42.");
+    }
+  };
+
+  const runOptimize = async () => {
+    const res = await callApi("Update reorder plan", "/api/v1/replenishment/optimize", {
+      method: "POST",
+      body: { category, monthIndex0to11: monthIdx, serviceLevelZ: 1.65, currentAvailable: 140, inTransit: 80 },
     });
     if (res.result) {
       setOpt(res.result as ReplenishResult);
+      setNote(`Reorder plan updated for ${category}. Rounded cleanly to full supplier boxes.`);
     }
   };
 
   return (
-    <ErpShell breadcrumb="Inventory & Planning / Size-Color Ledger & MOQ Optimizer">
-      <div className="bs-panel panel-primary">
-        <div className="bs-panel-heading">
-          <span>Event-Sourced Size-Color Availability Matrix</span>
-          <span className="mono" style={{ fontSize: "0.75rem" }}>HAL FAR DC</span>
+    <ErpShell breadcrumb="Stock by Size">
+      <div className="vx-page-intro">
+        <h1>Stock by Size &amp; Reorders</h1>
+        <p>Check exact shoe sizes in the Hal Far warehouse. Reserve stock safely with double-click protection.</p>
+      </div>
+
+      {note && (
+        <div className="vx-notice" role="status">
+          {note}
         </div>
-        <div className="bs-panel-body">
-          <div style={{ marginBottom: "0.85rem", maxWidth: "20rem" }}>
-            <label htmlFor="sku-filter" className="field-label">Filter SKU / Size / Color</label>
-            <input
-              id="sku-filter"
-              className="field-input"
-              style={{ width: "100%" }}
-              placeholder="e.g. RUN-CARB, EU 42, Teal"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            />
-          </div>
-          <div className="table-wrap">
-            <table className="bs-table">
-              <caption>Live SKU-Size-Color stock projection (immutable ledger)</caption>
-              <thead>
-                <tr>
-                  <th scope="col">SKU</th>
-                  <th scope="col">Size / Color</th>
-                  <th scope="col">Bin (Zone)</th>
-                  <th scope="col">Landed EUR</th>
-                  <th scope="col">On Hand</th>
-                  <th scope="col">Reserved</th>
-                  <th scope="col">Allocated</th>
-                  <th scope="col">Available</th>
+      )}
+
+      <section className="vx-card" aria-labelledby="stock-title">
+        <h2 id="stock-title">Live Warehouse Stock</h2>
+        <div style={{ margin: "0.75rem 0", maxWidth: "22rem" }}>
+          <label htmlFor="sku-filter" className="field-label">Search product, size, or color</label>
+          <input
+            id="sku-filter"
+            className="vx-input"
+            style={{ width: "100%" }}
+            placeholder="Try EU 42 or Padel"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          />
+        </div>
+
+        <div className="table-wrap">
+          <table className="vx-table">
+            <caption>Available stock by size and color</caption>
+            <thead>
+              <tr>
+                <th scope="col">Product</th>
+                <th scope="col">Size / Color</th>
+                <th scope="col">Shelf</th>
+                <th scope="col">On Shelf</th>
+                <th scope="col">Reserved</th>
+                <th scope="col">Ready to Sell</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((v) => (
+                <tr key={`${v.sku}-${v.size}-${v.color}`}>
+                  <td><strong>{v.title}</strong></td>
+                  <td>{v.size} / {v.color}</td>
+                  <td className="mono">{v.warehouseBin}</td>
+                  <td className="num">{v.onHand}</td>
+                  <td className="num">{v.reserved}</td>
+                  <td className="num">
+                    <span className={`vx-status ${v.available > 60 ? "vx-status-ok" : "vx-status-warn"}`}>
+                      {v.available} left
+                    </span>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {rows.map((v) => (
-                  <tr key={`${v.sku}-${v.size}-${v.color}`}>
-                    <td className="mono">{v.sku}</td>
-                    <td>{v.size} / {v.color}</td>
-                    <td className="mono">{v.warehouseBin} ({v.abcZone})</td>
-                    <td className="num">{v.unitLandedCostEur}</td>
-                    <td className="num">{v.onHand}</td>
-                    <td className="num">{v.reserved}</td>
-                    <td className="num">{v.allocated}</td>
-                    <td className="num"><strong>{v.available}</strong></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="actions">
-            <button
-              type="button"
-              className="btn btn-bs-primary"
-              disabled={loading}
-              onClick={() =>
-                callApi("Reserve 5 units (idempotent)", "/api/v1/inventory/events", {
-                  method: "POST",
-                  idempotencyKey: "demo-reserve-eu42-5",
-                  body: {
-                    eventType: "STOCK_RESERVED",
-                    sku: "RUN-CARB-01",
-                    size: "EU 42",
-                    color: "Harbor Teal",
-                    warehouseBin: "HF-A01-02",
-                    quantityDelta: 0,
-                    reservedDelta: 5,
-                    allocatedDelta: 0,
-                    referenceId: "ORD-DEMO-42",
-                  },
-                })
-              }
-            >
-              <Layers size={16} aria-hidden="true" />
-              Reserve 5x EU 42 (Idempotent)
-            </button>
-            <button
-              type="button"
-              className="btn btn-bs-warning"
-              disabled={loading}
-              onClick={() =>
-                callApi("Mutated replay conflict test", "/api/v1/inventory/events", {
-                  method: "POST",
-                  idempotencyKey: "demo-reserve-eu42-5",
-                  body: {
-                    eventType: "STOCK_RESERVED",
-                    sku: "RUN-CARB-01",
-                    size: "EU 42",
-                    color: "Harbor Teal",
-                    warehouseBin: "HF-A01-02",
-                    quantityDelta: 0,
-                    reservedDelta: 99,
-                    allocatedDelta: 0,
-                    referenceId: "ORD-DEMO-42",
-                  },
-                })
-              }
-            >
-              Test Idempotency Conflict (409)
-            </button>
-          </div>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </div>
 
-      <div className="bs-panel panel-info">
-        <div className="bs-panel-heading">
-          <span>Seasonal Size-Curve Forecast &amp; MOQ Replenishment Optimizer</span>
-          <span className="bs-label label-info">EU 39-45 CURVE</span>
+        <div className="vx-actions">
+          <button type="button" className="vx-btn vx-btn-primary" disabled={loading} onClick={reserveFive}>
+            Reserve 5 Pairs (EU 42)
+          </button>
         </div>
-        <div className="bs-panel-body">
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", alignItems: "flex-end" }}>
-            <div>
-              <label htmlFor="cat-sel" className="field-label">Category</label>
-              <select id="cat-sel" className="field-input" value={category} onChange={(e) => setCategory(e.target.value as typeof category)}>
-                <option value="Footwear">Footwear</option>
-                <option value="Padel">Padel</option>
-                <option value="Triathlon">Triathlon</option>
-                <option value="Football">Football</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="month-sel" className="field-label">Target Month</label>
-              <select id="month-sel" className="field-input" value={monthIdx} onChange={(e) => setMonthIdx(Number(e.target.value))}>
-                <option value={4}>May (Triathlon Peak)</option>
-                <option value={8}>September (Running/Club Peak)</option>
-                <option value={11}>December</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="svc-sel" className="field-label">Service Level</label>
-              <select id="svc-sel" className="field-input" value={zScore} onChange={(e) => setZScore(Number(e.target.value))}>
-                <option value={1.65}>95% (Z=1.65)</option>
-                <option value={2.05}>98% (Z=2.05)</option>
-              </select>
-            </div>
-            <button type="button" className="btn btn-bs-info" disabled={loading} onClick={runOptimize}>
-              Optimize Replenishment &amp; MOQ
-            </button>
-          </div>
+      </section>
 
-          {opt && (
-            <div style={{ marginTop: "1rem" }}>
-              <p className="mono" style={{ fontSize: "0.82rem", color: "var(--ink)" }}>
-                Safety Stock: <strong>{opt.safetyStockUnits}u</strong> | ROP: <strong>{opt.reorderPointUnits}u</strong> | Snapped PO Qty: <strong>{opt.snappedPoQty}u</strong> | 40ft HC Fill: <strong>{opt.containerFillPct40Hc}%</strong> ({opt.estimatedCbm} CBM)
-              </p>
-              <div className="table-wrap">
-                <table className="bs-table">
-                  <caption>Disaggregated EU size-curve purchase order units</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Size</th>
-                      <th scope="col">Curve Weight %</th>
-                      <th scope="col">Recommended PO Units</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {opt.sizeCurveBreakdown.map((b) => (
-                      <tr key={b.size}>
-                        <td className="mono">{b.size}</td>
-                        <td className="num">{b.weightPct}%</td>
-                        <td className="num"><strong>{b.units}</strong></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
+      <section className="vx-card" aria-labelledby="plan-title">
+        <h2 id="plan-title">Smart Reorder Planner</h2>
+        <p>Recommended supplier order: <strong className="num">{opt.snappedPoQty} items</strong> ({opt.containerFillPct40Hc}% of a 40ft container).</p>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "1rem", alignItems: "flex-end", margin: "0.75rem 0" }}>
+          <div>
+            <label htmlFor="cat-sel" className="field-label">Sport Category</label>
+            <select id="cat-sel" className="vx-select" value={category} onChange={(e) => setCategory(e.target.value as typeof category)}>
+              <option value="Footwear">Running Shoes</option>
+              <option value="Padel">Padel Rackets</option>
+              <option value="Triathlon">Triathlon Wetsuits</option>
+              <option value="Football">Match Footballs</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="month-sel" className="field-label">Season</label>
+            <select id="month-sel" className="vx-select" value={monthIdx} onChange={(e) => setMonthIdx(Number(e.target.value))}>
+              <option value={4}>May (Summer Peak)</option>
+              <option value={8}>September (Club Season)</option>
+              <option value={11}>December</option>
+            </select>
+          </div>
+          <button type="button" className="vx-btn" disabled={loading} onClick={runOptimize}>
+            Update Reorder Plan
+          </button>
         </div>
-      </div>
+
+        <div className="table-wrap">
+          <table className="vx-table">
+            <caption>Recommended units to order per shoe size</caption>
+            <thead>
+              <tr>
+                <th scope="col">Shoe Size</th>
+                <th scope="col">Share of Sales</th>
+                <th scope="col">Units to Order</th>
+              </tr>
+            </thead>
+            <tbody>
+              {opt.sizeCurveBreakdown.map((b) => (
+                <tr key={b.size}>
+                  <td className="mono">{b.size}</td>
+                  <td className="num">{b.weightPct}%</td>
+                  <td className="num"><strong>{b.units}</strong></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </ErpShell>
   );
 }

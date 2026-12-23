@@ -2,7 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Anchor } from "lucide-react";
+import {
+  LayoutDashboard,
+  Ship,
+  Store,
+  Boxes,
+  Truck,
+  ShieldCheck,
+  PlayCircle,
+  Anchor,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { useTrade, type Role } from "./TradeProvider";
 
@@ -12,19 +21,34 @@ interface ErpShellProps {
   showReceipt?: boolean;
 }
 
-const NAV_ITEMS = [
-  { href: "/", label: "Overview", badge: "LIVE", badgeClass: "label-primary" },
-  { href: "/imports", label: "Import & Customs", badge: "MTMAR", badgeClass: "label-warning" },
-  { href: "/b2b", label: "B2B Credit & Margin", badge: "HOLD", badgeClass: "label-danger" },
-  { href: "/inventory", label: "Ledger & Replenish", badge: "SKU", badgeClass: "label-success" },
-  { href: "/wms", label: "Hal Far WMS & RMA", badge: "WAVE", badgeClass: "label-info" },
-  { href: "/governance", label: "Fraud, Flags & Audit", badge: "SHA", badgeClass: "label-primary" },
-  { href: "/case-studies", label: "Case Studies & Video", badge: "90S", badgeClass: "label-success" },
-];
-
 export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellProps) {
   const pathname = usePathname();
-  const { snap, role, setRole, theme, cycleTheme, statusMsg, receipt } = useTrade();
+  const { role, setRole, theme, cycleTheme, statusMsg, receipt } = useTrade();
+
+  const navGroups = [
+    {
+      label: "Daily Work",
+      items: [
+        { href: "/", label: "Overview", icon: LayoutDashboard },
+        { href: "/imports", label: "Incoming Ships", icon: Ship },
+        { href: "/b2b", label: "Wholesale & Credit", icon: Store },
+      ],
+    },
+    {
+      label: "Warehouse",
+      items: [
+        { href: "/inventory", label: "Stock by Size", icon: Boxes },
+        { href: "/wms", label: "Picking & Returns", icon: Truck },
+      ],
+    },
+    {
+      label: "Safety & Proof",
+      items: [
+        { href: "/governance", label: "Order Safety & Log", icon: ShieldCheck },
+        { href: "/case-studies", label: "Results & Video", icon: PlayCircle },
+      ],
+    },
+  ];
 
   return (
     <>
@@ -32,123 +56,111 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
         Skip to main content
       </a>
 
-      <header className="navbar-material">
-        <div className="navbar-inner">
-          <Link href="/" className="brand-mark">
-            <Anchor size={18} aria-hidden="true" />
-            <span>SPORTSTRADE.OS</span>
-          </Link>
-          <nav aria-label="Primary navigation">
-            <ul className="nav-controls">
-              <li>
-                <label htmlFor="role-switcher" className="sr-only">
-                  Active RBAC Role
-                </label>
-                <select
-                  id="role-switcher"
-                  value={role}
-                  onChange={(e) => setRole(e.target.value as Role)}
-                  aria-label="Active RBAC demo role"
-                >
-                  <option value="admin">Role: admin</option>
-                  <option value="buyer">Role: buyer</option>
-                  <option value="retailer">Role: retailer</option>
-                  <option value="warehouse">Role: warehouse</option>
-                </select>
-              </li>
-              <li>
-                <button type="button" onClick={cycleTheme} aria-label={`Theme: ${theme} (click to switch)`}>
-                  Theme: {theme}
-                </button>
-              </li>
-              <li>
-                <a href="/api/v1/openapi.json">OpenAPI 3.1</a>
-              </li>
-              <li>
-                <Link href="/login">Sign In</Link>
-              </li>
-            </ul>
-          </nav>
-        </div>
-      </header>
-
-      <div className="breadcrumb-bar">
-        <div className="breadcrumb-inner">
-          <div>
-            <Link href="/" style={{ color: "var(--bs-primary)", fontWeight: 600, textDecoration: "none" }}>
-              Home
-            </Link>{" "}
-            / <span>{breadcrumb}</span>
-          </div>
-          <div>
-            <span className={`bs-label ${snap?.kpis.auditChainValid ? "label-success" : "label-warning"}`}>
-              AUDIT: {snap?.kpis.auditChainValid ? "VERIFIED" : "CHECKING"}
+      <div className="vx-shell">
+        <aside className="vx-sidebar" aria-label="Main menu">
+          <Link href="/" className="vx-brand">
+            <span className="vx-brand-icon" aria-hidden="true">
+              <Anchor size={18} />
             </span>
-          </div>
-        </div>
-      </div>
+            <span>SportsTrade</span>
+          </Link>
 
-      <div className="shell">
-        <div className="erp-layout">
-          <aside className="erp-sidebar" aria-label="ERP Module Navigation">
-            <div className="sidebar-hdr">ERP &amp; WMS Modules</div>
-            <ul className="sidebar-nav">
-              {NAV_ITEMS.map((item) => {
-                const active = pathname === item.href;
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      className={active ? "active-link" : undefined}
-                      aria-current={active ? "page" : undefined}
-                    >
-                      <span>{item.label}</span>
-                      <span className={`bs-label ${item.badgeClass}`}>{item.badge}</span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </aside>
+          <nav aria-label="Workspace pages">
+            {navGroups.map((group) => (
+              <div key={group.label} style={{ marginBottom: "1rem" }}>
+                <div className="vx-nav-group">{group.label}</div>
+                <ul className="vx-nav-list">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const active = pathname === item.href;
+                    return (
+                      <li key={item.href}>
+                        <Link
+                          href={item.href}
+                          className="vx-nav-link"
+                          aria-current={active ? "page" : undefined}
+                        >
+                          <Icon size={18} aria-hidden="true" />
+                          <span>{item.label}</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </nav>
+        </aside>
+
+        <div className="vx-main-col">
+          <header className="vx-topbar">
+            <div className="vx-crumb">
+              <Link href="/">Home</Link>
+              <span aria-hidden="true">/</span>
+              <span>{breadcrumb}</span>
+            </div>
+
+            <div className="vx-topbar-actions">
+              <label htmlFor="role-switcher" className="sr-only">
+                Choose who you are viewing as
+              </label>
+              <select
+                id="role-switcher"
+                className="vx-select"
+                value={role}
+                onChange={(e) => setRole(e.target.value as Role)}
+                aria-label="Viewing role"
+              >
+                <option value="admin">View: Manager (Admin)</option>
+                <option value="buyer">View: Import Buyer</option>
+                <option value="retailer">View: Retail Shop</option>
+                <option value="warehouse">View: Warehouse Staff</option>
+              </select>
+
+              <button
+                type="button"
+                className="vx-btn"
+                onClick={cycleTheme}
+                aria-label={`Theme: ${theme} (click to switch)`}
+              >
+                Theme: {theme}
+              </button>
+
+              <Link href="/login" className="vx-btn">
+                Sign In
+              </Link>
+            </div>
+          </header>
 
           <main id="main">
             {children}
 
             {showReceipt && (
-              <div id="receipt-panel" className="bs-panel panel-info">
-                <div className="bs-panel-heading">
-                  <span>Live API Receipt &amp; RFC 7807 Inspector</span>
-                  <span className="bs-label label-info">{statusMsg}</span>
+              <details id="receipt-panel" style={{ marginTop: "1.25rem" }}>
+                <summary>For Engineers: Technical API Receipt</summary>
+                <div style={{ paddingBottom: "0.75rem" }}>
+                  <p style={{ fontSize: "0.86rem", marginBottom: "0.4rem" }}>{statusMsg}</p>
+                  <pre className="receipt" aria-live="polite" tabIndex={0}>
+                    {receipt}
+                  </pre>
                 </div>
-                <div className="bs-panel-body">
-                  <pre className="receipt" aria-live="polite" tabIndex={0}>{receipt}</pre>
-                </div>
-              </div>
+              </details>
             )}
           </main>
+
+          <footer className="vx-footer">
+            <div>
+              <h2>SportsTrade Malta (Sample Data)</h2>
+              <span>Valletta Athletic Imports Ltd · All names and numbers are synthetic.</span>
+            </div>
+            <div>
+              <a href="/api/v1/openapi.json">API Spec</a>
+              <Link href="/privacy">Privacy</Link>
+              <Link href="/accessibility">Accessibility</Link>
+            </div>
+          </footer>
         </div>
       </div>
-
-      <footer>
-        <div className="footer-inner">
-          <div>
-            <h3>SportsTrade OS</h3>
-            <p>Bootstrap 3 &amp; Material ERP Classic UI over Next.js 16, TypeScript, Prisma/Postgres, and @saas/backbone.</p>
-          </div>
-          <div>
-            <h3>Documentation &amp; API</h3>
-            <a href="/api/v1/openapi.json">OpenAPI 3.1</a>
-            <a href="/api/v1/observability">Observability</a>
-            <Link href="/login">SaaS Auth</Link>
-            <Link href="/account">Account</Link>
-          </div>
-          <div>
-            <h3>Governance</h3>
-            <Link href="/privacy">Privacy &amp; Cookies</Link>
-            <Link href="/accessibility">Accessibility</Link>
-          </div>
-        </div>
-      </footer>
     </>
   );
 }

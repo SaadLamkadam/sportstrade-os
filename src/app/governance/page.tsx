@@ -1,157 +1,121 @@
 "use client";
 
-import { AlertTriangle, ShieldCheck } from "lucide-react";
+import { useState } from "react";
 import { ErpShell } from "@/components/ErpShell";
 import { useTrade } from "@/components/TradeProvider";
 
 export default function GovernancePage() {
   const { snap, loading, callApi } = useTrade();
+  const [note, setNote] = useState<string | null>(null);
+  const [noteWarn, setNoteWarn] = useState(false);
+
+  const checkOrder = async (preset: "normal" | "size-sweep-risk") => {
+    const res = await callApi("Check online order safety", "/api/v1/b2c/checkout-screen", {
+      method: "POST",
+      body: { preset },
+    });
+    const r = res.result as { decision?: string; riskScore?: number } | undefined;
+    if (r?.decision === "BLOCK_HOLD") {
+      setNoteWarn(true);
+      setNote(`Held for review (risk ${r.riskScore}/100). Looks like a bulk reseller buying 6 sizes with a foreign card.`);
+    } else {
+      setNoteWarn(false);
+      setNote(`Safe to ship! Normal local order (risk ${r?.riskScore ?? 0}/100).`);
+    }
+  };
 
   return (
-    <ErpShell breadcrumb="Governance & Security / B2C Fraud, Flags & Audit Chain">
-      <div className="two-col">
-        <div className="bs-panel panel-danger">
-          <div className="bs-panel-heading">
-            <span>B2C Fraud &amp; Chargeback Risk Shield</span>
-            <span className="bs-label label-danger">RISK SCORER</span>
-          </div>
-          <div className="bs-panel-body">
-            <p>Deterministic risk scoring detects IP/BIN mismatches, velocity spikes, freight forwarders, and multi-size footwear sweeps.</p>
-            <div className="actions">
-              <button
-                type="button"
-                className="btn btn-bs-success"
-                disabled={loading}
-                onClick={() =>
-                  callApi("Screen normal Malta B2C order", "/api/v1/b2c/checkout-screen", {
-                    method: "POST",
-                    body: { preset: "normal" },
-                  })
-                }
-              >
-                Screen Normal Order (APPROVE)
-              </button>
-              <button
-                type="button"
-                className="btn btn-bs-danger"
-                disabled={loading}
-                onClick={() =>
-                  callApi("Screen size-sweep fraud order", "/api/v1/b2c/checkout-screen", {
-                    method: "POST",
-                    body: { preset: "size-sweep-risk" },
-                  })
-                }
-              >
-                <AlertTriangle size={16} aria-hidden="true" />
-                Screen Risk Order (BLOCK)
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="bs-panel panel-info">
-          <div className="bs-panel-heading">
-            <span>Runtime Feature Flags (Admin-Audited)</span>
-            <span className="bs-label label-primary">FLAGS</span>
-          </div>
-          <div className="bs-panel-body">
-            <div className="table-wrap">
-              <table className="bs-table">
-                <caption>Role-targeted feature flags with audit trail</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Flag</th>
-                    <th scope="col">State</th>
-                    <th scope="col">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(snap?.flags ?? []).map((f) => (
-                    <tr key={f.key} className={f.enabled ? "row-success" : "row-warning"}>
-                      <td className="mono">{f.key}</td>
-                      <td>
-                        <span className={`bs-label ${f.enabled ? "label-success" : "label-warning"}`}>
-                          {f.enabled ? "ON" : "OFF"}
-                        </span>
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className="btn"
-                          disabled={loading}
-                          onClick={() =>
-                            callApi(`Toggle ${f.key}`, "/api/v1/flags", {
-                              method: "POST",
-                              body: { key: f.key, enabled: !f.enabled },
-                            })
-                          }
-                        >
-                          Toggle
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+    <ErpShell breadcrumb="Order Safety & Log">
+      <div className="vx-page-intro">
+        <h1>Store Safety &amp; Activity Log</h1>
+        <p>Spot suspicious online orders before shipping. Keep a locked record of every team change.</p>
       </div>
 
-      <div className="bs-panel panel-primary">
-        <div className="bs-panel-heading">
-          <span>Immutable SHA-256 Audit Chain &amp; Observability Metrics</span>
-          <span className="bs-label label-success">{snap?.kpis.auditChainValid ? "VERIFIED" : "CHECK"}</span>
+      {note && (
+        <div className={`vx-notice ${noteWarn ? "vx-notice-danger" : ""}`} role="status">
+          {note}
         </div>
-        <div className="bs-panel-body">
-          <div className="actions" style={{ marginTop: 0, marginBottom: "0.9rem" }}>
-            <button
-              type="button"
-              className="btn btn-bs-primary"
-              disabled={loading}
-              onClick={() => callApi("Verify SHA-256 audit chain", "/api/v1/audit/verify")}
-            >
-              <ShieldCheck size={16} aria-hidden="true" />
-              Verify Full SHA-256 Audit Chain
+      )}
+
+      <div className="vx-two-col">
+        <section className="vx-card" aria-labelledby="fraud-title">
+          <h2 id="fraud-title">Online Order Safety Check</h2>
+          <p>See how our safety filter scores normal shoppers versus reseller bots.</p>
+          <div className="vx-actions">
+            <button type="button" className="vx-btn vx-btn-primary" disabled={loading} onClick={() => checkOrder("normal")}>
+              Check Local Runner Order
             </button>
-            <button
-              type="button"
-              className="btn btn-bs-info"
-              disabled={loading}
-              onClick={() => callApi("Fetch observability metrics & traces", "/api/v1/observability")}
-            >
-              Inspect Metrics &amp; Trace Spans
+            <button type="button" className="vx-btn" disabled={loading} onClick={() => checkOrder("size-sweep-risk")}>
+              Check Suspicious Bulk Order
             </button>
           </div>
+        </section>
+
+        <section className="vx-card" aria-labelledby="rules-title">
+          <h2 id="rules-title">Safety Switches</h2>
           <div className="table-wrap">
-            <table className="bs-table">
-              <caption>Recent append-only audit log entries</caption>
+            <table className="vx-table">
+              <caption>Live switches controlled by managers</caption>
               <thead>
                 <tr>
-                  <th scope="col">Seq</th>
-                  <th scope="col">UTC Timestamp</th>
-                  <th scope="col">Role</th>
-                  <th scope="col">Action</th>
-                  <th scope="col">Entity</th>
-                  <th scope="col">Entry SHA-256</th>
+                  <th scope="col">Rule</th>
+                  <th scope="col">State</th>
+                  <th scope="col">Switch</th>
                 </tr>
               </thead>
               <tbody>
-                {(snap?.auditRecent ?? []).map((a) => (
-                  <tr key={a.seq}>
-                    <td className="num">{a.seq}</td>
-                    <td className="mono">{a.timestampUtc}</td>
-                    <td><span className="bs-label label-info">{a.actorRole}</span></td>
-                    <td className="mono">{a.action}</td>
-                    <td className="mono">{a.entityId}</td>
-                    <td className="mono">{a.entryHash.slice(0, 14)}...</td>
+                {(snap?.flags ?? []).map((f) => (
+                  <tr key={f.key}>
+                    <td>{f.key.replaceAll("_", " ")}</td>
+                    <td>
+                      <span className={`vx-status ${f.enabled ? "vx-status-ok" : "vx-status-warn"}`}>
+                        {f.enabled ? "On" : "Off"}
+                      </span>
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="vx-btn"
+                        disabled={loading}
+                        onClick={() => callApi(`Switch ${f.key}`, "/api/v1/flags", { method: "POST", body: { key: f.key, enabled: !f.enabled } })}
+                      >
+                        {f.enabled ? "Turn Off" : "Turn On"}
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
       </div>
+
+      <section className="vx-card" aria-labelledby="log-title">
+        <h2 id="log-title">Tamper-Proof Activity Log</h2>
+        <div className="table-wrap">
+          <table className="vx-table">
+            <caption>Locked history of team actions</caption>
+            <thead>
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col">Who</th>
+                <th scope="col">Action</th>
+                <th scope="col">Item</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(snap?.auditRecent ?? []).map((a) => (
+                <tr key={a.seq}>
+                  <td className="num">{a.seq}</td>
+                  <td><span className="vx-status">{a.actorRole}</span></td>
+                  <td>{a.action.replaceAll("_", " ").toLowerCase()}</td>
+                  <td className="mono">{a.entityId}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </ErpShell>
   );
 }

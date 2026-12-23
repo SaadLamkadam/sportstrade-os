@@ -316,7 +316,31 @@ function buildSeedState(): TradeState {
       status: "PENDING_APPROVAL",
       approvedByRole: null,
       approvalReason: null,
-      createdAtUtc: seedTime,
+      createdAtUtc: "2026-12-23T09:14:00.000Z",
+    },
+    {
+      id: "QT-2026-100",
+      accountCode: "RET-MT-03",
+      sku: "PAD-PRO-09",
+      quantity: 25,
+      pocketPriceEur: "87.20",
+      pocketMarginPct: 26.38,
+      status: "APPROVED_BY_ADMIN",
+      approvedByRole: "admin",
+      approvalReason: "Q1 Gozo club sponsorship package",
+      createdAtUtc: "2026-12-22T15:40:00.000Z",
+    },
+    {
+      id: "QT-2026-099",
+      accountCode: "RET-MT-01",
+      sku: "FBL-MTC-05",
+      quantity: 120,
+      pocketPriceEur: "17.15",
+      pocketMarginPct: 31.2,
+      status: "AUTO_APPROVED",
+      approvedByRole: null,
+      approvalReason: null,
+      createdAtUtc: "2026-12-21T11:05:00.000Z",
     },
   ];
 
@@ -379,7 +403,47 @@ function buildSeedState(): TradeState {
     "SEED_INITIALIZED",
     "VALLETTA-ATHLETIC-SYNTH",
     { eori: "MT99204100SYNTH", variants: variants.length, containers: containers.length },
-    seedTime,
+    "2026-12-21T08:00:00.000Z",
+  );
+  appendAuditEntry(
+    auditChain,
+    "buyer",
+    "CONTAINER_MANIFEST_LODGED",
+    "MSCU8492014 [SYNTH]",
+    { origin: "CNXMN", port: "MTMAR", route: "RED_SEA_CAPE_REROUTE" },
+    "2026-12-21T10:15:00.000Z",
+  );
+  appendAuditEntry(
+    auditChain,
+    "buyer",
+    "TARIC_DUTY_ASSESSED",
+    "6404.11.00",
+    { thirdCountryRate: "16.90%", maltaVatRate: "18.00%" },
+    "2026-12-22T09:30:00.000Z",
+  );
+  appendAuditEntry(
+    auditChain,
+    "system",
+    "CREDIT_HOLD_TRIGGERED",
+    "RET-IT-02",
+    { overdue60dPlusEur: "4200.00", reason: "OVERDUE_60D_HOLD" },
+    "2026-12-22T14:20:00.000Z",
+  );
+  appendAuditEntry(
+    auditChain,
+    "retailer",
+    "B2B_QUOTE_FLAGGED",
+    "QT-2026-101",
+    { pocketMarginPct: 24.65, targetMarginPct: 28.0 },
+    "2026-12-23T09:14:00.000Z",
+  );
+  appendAuditEntry(
+    auditChain,
+    "warehouse",
+    "WMS_WAVE_STAGED",
+    "WAVE-HF-2026-12A",
+    { lines: pickTasks.length, travelReductionPct: 42.2 },
+    "2026-12-23T11:00:00.000Z",
   );
 
   return {
