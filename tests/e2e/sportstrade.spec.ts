@@ -12,8 +12,8 @@ test("SportsTrade OS end-to-end interactive console and WCAG 2.2 AA check", asyn
   );
   expect(criticalOrSerious).toEqual([]);
 
-  // Click Verify SHA-256 Audit Chain
-  await page.getByRole("button", { name: /Verify SHA-256 Audit Chain/i }).click();
+  // Click Get Started: Verify Audit Chain
+  await page.getByRole("button", { name: /Get Started: Verify Audit Chain/i }).click();
   await expect(page.locator("pre.receipt")).toContainText('"valid": true');
 
   // Switch role to retailer and attempt admin-only margin override -> expect 403 ST-1013

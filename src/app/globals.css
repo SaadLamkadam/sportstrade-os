@@ -10,10 +10,14 @@
   --border-subtle: #b6c6c8;
   --accent: #0b6e6a;
   --accent-ink: #ffffff;
-  --signal-cobalt: #1d4ed8;
+  --signal-cobalt: #0b6e6a;
   --signal-amber: #9a4406;
-  --signal-emerald: #046c4e;
-  --signal-crimson: #b91c1c;
+  --signal-emerald: #0b6e6a;
+  --signal-crimson: #9a4406;
+  --color-success: #0b6e6a;
+  --color-warning: #9a4406;
+  --color-error: #9a4406;
+  --color-info: #0b6e6a;
   --font-display: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -187,6 +191,7 @@ h3 {
   font-family: var(--font-display);
   color: var(--ink);
   margin: 0 0 0.6rem;
+  max-width: 60ch;
 }
 
 h1 {

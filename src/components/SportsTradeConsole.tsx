@@ -223,7 +223,7 @@ export function SportsTradeConsole() {
                 </select>
               </li>
               <li>
-                <button type="button" onClick={cycleTheme} aria-label="Switch color theme">
+                <button type="button" onClick={cycleTheme} aria-label={`Theme: ${theme} (click to switch)`}>
                   Theme: {theme}
                 </button>
               </li>
@@ -312,7 +312,7 @@ export function SportsTradeConsole() {
               <h2 id="receipt-heading" style={{ fontSize: "1.1rem", margin: 0 }}>
                 Live API Receipt &amp; RFC 7807 Inspector
               </h2>
-              <span className="badge badge-emerald">{statusMsg}</span>
+              <span className="mono" style={{ fontSize: "0.8rem", color: "var(--signal-emerald)", fontWeight: 600 }}>{statusMsg}</span>
             </div>
             <pre className="receipt" aria-live="polite">{receipt}</pre>
           </div>
@@ -352,7 +352,7 @@ export function SportsTradeConsole() {
               <div className="actions">
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn"
                   disabled={loading}
                   onClick={() =>
                     callApi("Calculate CIF Malta landed cost", "/api/v1/landed-cost/calculate", {
@@ -414,7 +414,7 @@ export function SportsTradeConsole() {
                 </button>
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn"
                   disabled={loading}
                   onClick={() =>
                     callApi("Verify docs & clear container", "/api/v1/containers/clearance", {
@@ -565,7 +565,7 @@ export function SportsTradeConsole() {
               <div className="actions">
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn"
                   disabled={loading}
                   onClick={() =>
                     callApi("Admin margin override approval", "/api/v1/b2b/quotes/approve", {
@@ -620,7 +620,7 @@ export function SportsTradeConsole() {
             <div className="actions">
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn"
                 disabled={loading}
                 onClick={() =>
                   callApi("Reserve 5 units (idempotent)", "/api/v1/inventory/events", {
@@ -692,7 +692,7 @@ export function SportsTradeConsole() {
               <div className="actions">
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn"
                   disabled={loading}
                   onClick={() =>
                     callApi("Release serpentine WMS wave", "/api/v1/wms/waves", {
@@ -755,7 +755,7 @@ export function SportsTradeConsole() {
               <div className="actions">
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn"
                   disabled={loading}
                   onClick={() =>
                     callApi("Screen normal Malta B2C order", "/api/v1/b2c/checkout-screen", {

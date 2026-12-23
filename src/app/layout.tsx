@@ -93,6 +93,19 @@ export default function RootLayout({
     >
       <head>
         <meta name="referrer" content="strict-origin-when-cross-origin" />
+        <style
+          dangerouslySetInnerHTML={{
+            __html: `
+              @font-face { font-family: "Space Grotesk"; src: local("Space Grotesk"), local("Helvetica Neue"); font-display: swap; }
+              @font-face { font-family: "IBM Plex Sans"; src: local("IBM Plex Sans"), local("Helvetica Neue"); font-display: swap; }
+              :focus-visible { outline: 2px solid var(--accent, #0b6e6a); outline-offset: 2px; }
+              @media (prefers-reduced-motion: reduce) {
+                html { scroll-behavior: auto; }
+                *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+              }
+            `,
+          }}
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
