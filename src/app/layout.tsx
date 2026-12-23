@@ -1,21 +1,14 @@
 import type { Metadata } from "next";
-import { Public_Sans, IBM_Plex_Mono } from "next/font/google";
+import "@fontsource-variable/source-serif-4";
+import "@fontsource/ibm-plex-sans/400.css";
+import "@fontsource/ibm-plex-sans/500.css";
+import "@fontsource/ibm-plex-sans/600.css";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/600.css";
+import "bootstrap/dist/css/bootstrap.min.css";
+import "./theme-enterprise.css";
 import { TradeProvider } from "@/components/TradeProvider";
-import "./globals.css";
-
-const publicSans = Public_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-sans",
-  display: "swap",
-});
-
-const ibmPlexMono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-mono",
-  display: "swap",
-});
+import { BootstrapClient } from "@/components/BootstrapClient";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://sportstrade-os.vercel.app";
 
@@ -80,14 +73,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${publicSans.variable} ${ibmPlexMono.variable}`} suppressHydrationWarning>
+    <html lang="en" data-bs-theme="light" suppressHydrationWarning>
       <head>
         <meta name="referrer" content="strict-origin-when-cross-origin" />
         <style
           dangerouslySetInnerHTML={{
             __html: `
-              @font-face { font-family: "Public Sans"; src: local("Public Sans"), local("Helvetica Neue"); font-display: swap; }
-              :focus-visible { outline: 2px solid var(--vx-primary, #1d4ed8); outline-offset: 2px; }
+              :focus-visible { outline: 2px solid #1b4b82; outline-offset: 2px; }
               @media (prefers-reduced-motion: reduce) {
                 html { scroll-behavior: auto; }
                 *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
@@ -100,7 +92,10 @@ export default function RootLayout({
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
       </head>
       <body>
-        <TradeProvider>{children}</TradeProvider>
+        <TradeProvider>
+          <BootstrapClient />
+          {children}
+        </TradeProvider>
       </body>
     </html>
   );
