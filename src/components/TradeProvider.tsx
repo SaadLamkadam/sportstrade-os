@@ -1,0 +1,253 @@
+"use client";
+
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+
+export type Role = "admin" | "buyer" | "retailer" | "warehouse";
+export type ThemeMode = "auto" | "light" | "dark";
+
+export interface Snapshot {
+  timestampUtc: string;
+  entityName: string;
+  eori: string;
+  hub: string;
+  kpis: {
+    totalOnHand: number;
+    totalAvailable: number;
+    activeContainers: number;
+    openCreditHolds: number;
+    pendingQuoteApprovals: number;
+    misSlottedSkus: number;
+    auditChainValid: boolean;
+    auditChainLength: number;
+    auditHeadHash: string;
+  };
+  inventory: Array<{
+    sku: string;
+    title: string;
+    category: string;
+    hsCode: string;
+    size: string;
+    color: string;
+    warehouseBin: string;
+    abcZone: string;
+    unitLandedCostEur: string;
+    msrpExVatEur: string;
+    onHand: number;
+    reserved: number;
+    allocated: number;
+    available: number;
+  }>;
+  suppliers: Array<{
+    code: string;
+    name: string;
+    country: string;
+    otifPct: number;
+    leadTimeMeanDays: number;
+    defectRatePct: number;
+    compositeScore: number;
+    tier: string;
+    recommendation: string;
+  }>;
+  containers: Array<{
+    containerNo: string;
+    vessel: string;
+    originPort: string;
+    routeFlag: string;
+    etaUtc: string;
+    customsCleared: boolean;
+    risk: { riskScore: number; band: string; recommendedBufferDays: number };
+    documents: Array<{ code: string; label: string; verified: boolean; reference: string }>;
+  }>;
+  retailers: Array<{
+    accountCode: string;
+    name: string;
+    country: string;
+    arCurrentEur: string;
+    ar1to30Eur: string;
+    ar31to60Eur: string;
+    ar61to90Eur: string;
+    ar90PlusEur: string;
+    pendingAllocationsEur: string;
+    exposure: {
+      totalExposureEur: string;
+      creditLimitEur: string;
+      utilizationPct: number;
+      overdue60dPlusEur: string;
+      onHold: boolean;
+      holdReason: string | null;
+    };
+  }>;
+  quotes: Array<{
+    id: string;
+    accountCode: string;
+    sku: string;
+    quantity: number;
+    pocketPriceEur: string;
+    pocketMarginPct: number;
+    status: string;
+    approvalReason: string | null;
+    createdAtUtc: string;
+  }>;
+  slotting: Array<{
+    sku: string;
+    size: string;
+    color: string;
+    currentBin: string;
+    currentZone: string;
+    recommendedZone: string;
+    monthlyPicks: number;
+    coi: number;
+    misSlotted: boolean;
+  }>;
+  wavePreview: {
+    waveId: string;
+    totalLines: number;
+    totalUnits: number;
+    estimatedTravelMetersBaseline: number;
+    estimatedTravelMetersSerpentine: number;
+    travelReductionPct: number;
+    orderedPicks: Array<{
+      orderId: string;
+      sku: string;
+      size: string;
+      color: string;
+      qty: number;
+      warehouseBin: string;
+      zone: string;
+      aisle: number;
+      bay: number;
+    }>;
+  };
+  flags: Array<{ key: string; description: string; enabled: boolean; rolloutPct: number; updatedAtUtc: string }>;
+  auditRecent: Array<{
+    seq: number;
+    timestampUtc: string;
+    actorRole: string;
+    action: string;
+    entityId: string;
+    prevHash?: string;
+    entryHash: string;
+  }>;
+  traceSpans: Array<{
+    traceId: string;
+    spanId: string;
+    operation: string;
+    status: string;
+    durationMs: number;
+    timestampUtc: string;
+  }>;
+  metrics: {
+    requestsTotal: number;
+    idempotencyReplays: number;
+    idempotencyConflicts: number;
+    customsHolds: number;
+    marginOverrides: number;
+    fraudBlocks: number;
+  };
+}
+
+interface TradeContextValue {
+  snap: Snapshot | null;
+  role: Role;
+  setRole: (role: Role) => void;
+  theme: ThemeMode;
+  cycleTheme: () => void;
+  loading: boolean;
+  statusMsg: string;
+  receipt: string;
+  callApi: (
+    label: string,
+    url: string,
+    opts?: { method?: "GET" | "POST"; body?: Record<string, unknown>; idempotencyKey?: string },
+  ) => Promise<Record<string, unknown>>;
+  refresh: () => Promise<void>;
+}
+
+const TradeContext = createContext<TradeContextValue | null>(null);
+
+export function TradeProvider({ children }: { children: ReactNode }) {
+  const [snap, setSnap] = useState<Snapshot | null>(null);
+  const [role, setRoleState] = useState<Role>("admin");
+  const [theme, setTheme] = useState<ThemeMode>("auto");
+  const [loading, setLoading] = useState(false);
+  const [statusMsg, setStatusMsg] = useState("Ready: Click any action to inspect live JSON or RFC 7807 response.");
+  const [receipt, setReceipt] = useState("Click any action button to run against the live API and inspect the JSON receipt.");
+
+  const refresh = async () => {
+    const res = await fetch("/api/v1/state", { cache: "no-store" });
+    if (res.ok) {
+      setSnap(await res.json());
+    }
+  };
+
+  useEffect(() => {
+    const saved = typeof window !== "undefined" ? window.sessionStorage.getItem("sportstrade-role") : null;
+    if (saved === "admin" || saved === "buyer" || saved === "retailer" || saved === "warehouse") {
+      setRoleState(saved);
+    }
+    void refresh();
+  }, []);
+
+  useEffect(() => {
+    if (theme === "auto") {
+      document.documentElement.removeAttribute("data-theme");
+    } else {
+      document.documentElement.setAttribute("data-theme", theme);
+    }
+  }, [theme]);
+
+  const setRole = (next: Role) => {
+    setRoleState(next);
+    if (typeof window !== "undefined") {
+      window.sessionStorage.setItem("sportstrade-role", next);
+    }
+  };
+
+  const cycleTheme = () => {
+    const order: ThemeMode[] = ["auto", "light", "dark"];
+    setTheme(order[(order.indexOf(theme) + 1) % order.length]);
+  };
+
+  const callApi: TradeContextValue["callApi"] = async (label, url, opts) => {
+    setLoading(true);
+    try {
+      const headers: Record<string, string> = {
+        "x-trade-role": role,
+      };
+      if (opts?.method === "POST") {
+        headers["content-type"] = "application/json";
+        headers["idempotency-key"] = opts.idempotencyKey ?? `ui-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      }
+      const res = await fetch(url, {
+        method: opts?.method ?? "GET",
+        headers,
+        body: opts?.body ? JSON.stringify(opts.body) : undefined,
+      });
+      const json = (await res.json()) as Record<string, unknown>;
+      if (json.snapshot) {
+        setSnap(json.snapshot as Snapshot);
+      }
+      const { snapshot: _omitted, ...display } = json;
+      void _omitted;
+      setReceipt(JSON.stringify(display, null, 2));
+      setStatusMsg(`${label} -> HTTP ${res.status} (role: ${role})`);
+      return display;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <TradeContext.Provider
+      value={{ snap, role, setRole, theme, cycleTheme, loading, statusMsg, receipt, callApi, refresh }}
+    >
+      {children}
+    </TradeContext.Provider>
+  );
+}
+
+export function useTrade() {
+  const ctx = useContext(TradeContext);
+  if (!ctx) throw new Error("useTrade must be used inside TradeProvider");
+  return ctx;
+}

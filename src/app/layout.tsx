@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Space_Grotesk, IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
+import { TradeProvider } from "@/components/TradeProvider";
 import "./globals.css";
 
 const spaceGrotesk = Space_Grotesk({
@@ -119,7 +120,9 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
         />
       </head>
-      <body>{children}</body>
+      <body>
+        <TradeProvider>{children}</TradeProvider>
+      </body>
     </html>
   );
 }
