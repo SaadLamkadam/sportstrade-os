@@ -119,6 +119,40 @@ export interface Snapshot {
     }>;
   };
   flags: Array<{ key: string; description: string; enabled: boolean; rolloutPct: number; updatedAtUtc: string }>;
+  shops: Array<{
+    slug: string;
+    name: string;
+    channel: "B2C_WEB" | "CLUB_MICROSHOP" | "OUTLET_POS" | "B2B_PORTAL";
+    discountPct: number;
+    vatRatePct: number;
+    active: boolean;
+    outletRefurbUnits: number;
+    grossRevenueEur: number;
+    realizedMarginEur: number;
+    ordersCount: number;
+    accentHex: string;
+    tagline: string;
+  }>;
+  orders: Array<{
+    id: string;
+    shopSlug: string;
+    shopName: string;
+    channel: "B2C_WEB" | "CLUB_MICROSHOP" | "OUTLET_POS" | "B2B_PORTAL";
+    customerName: string;
+    status: "QUOTED" | "HOLD_REVIEW" | "CONFIRMED" | "PICKING" | "SHIPPED" | "INVOICED" | "RMA_RETURNED" | "CANCELLED";
+    lines: Array<{ sku: string; size: string; color: string; quantity: number; unitPriceEur: string; unitCostEur: string }>;
+    totalUnits: number;
+    subtotalExVatEur: string;
+    vatEur: string;
+    totalIncVatEur: string;
+    realizedMarginEur: string;
+    pocketMarginPct: number;
+    firedRules: string[];
+    invoiceNo: string | null;
+    createdAtUtc: string;
+  }>;
+  undoAvailable?: boolean;
+  undoLastLabel?: string | null;
   auditRecent: Array<{
     seq: number;
     timestampUtc: string;
@@ -160,6 +194,7 @@ interface TradeContextValue {
     url: string,
     opts?: { method?: "GET" | "POST" | "PATCH" | "DELETE"; body?: Record<string, unknown>; idempotencyKey?: string },
   ) => Promise<Record<string, unknown>>;
+  undoLastAction: () => Promise<void>;
   refresh: () => Promise<void>;
 }
 
@@ -237,9 +272,16 @@ export function TradeProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const undoLastAction = async () => {
+    const res = await callApi("Undo last change", "/api/v1/state/restore", { method: "POST" });
+    if (res.ok) {
+      setStatusMsg(`Undid: ${String(res.restoredLabel ?? "last action")}`);
+    }
+  };
+
   return (
     <TradeContext.Provider
-      value={{ snap, role, setRole, theme, cycleTheme, loading, statusMsg, receipt, callApi, refresh }}
+      value={{ snap, role, setRole, theme, cycleTheme, loading, statusMsg, receipt, callApi, undoLastAction, refresh }}
     >
       {children}
     </TradeContext.Provider>

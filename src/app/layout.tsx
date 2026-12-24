@@ -5,6 +5,7 @@ import "@fontsource/ibm-plex-sans/600.css";
 import "@fontsource/ibm-plex-sans/700.css";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./theme-enterprise.css";
+import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { TradeProvider } from "@/components/TradeProvider";
 import { BootstrapClient } from "@/components/BootstrapClient";
 
@@ -95,10 +96,12 @@ export default function RootLayout({
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
       </head>
       <body>
-        <TradeProvider>
-          <BootstrapClient />
-          {children}
-        </TradeProvider>
+        <NuqsAdapter>
+          <TradeProvider>
+            <BootstrapClient />
+            {children}
+          </TradeProvider>
+        </NuqsAdapter>
       </body>
     </html>
   );

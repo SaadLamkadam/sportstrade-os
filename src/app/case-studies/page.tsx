@@ -53,25 +53,25 @@ export default function CaseStudiesPage() {
                     <td>Cost rounding errors per ship</td>
                     <td className="num text-end">EUR 412.80</td>
                     <td className="num text-end">EUR 0.00</td>
-                    <td className="text-end"><span className="st-tag st-tone-teal">-100%</span></td>
+                    <td className="text-end"><span className="st-status st-tone-teal">-100%</span></td>
                   </tr>
                   <tr>
                     <td>Warehouse walking distance</td>
                     <td className="num text-end">90m</td>
                     <td className="num text-end">{snap?.wavePreview.estimatedTravelMetersSerpentine ?? 52}m</td>
-                    <td className="text-end"><span className="st-tag st-tone-teal">-{snap?.wavePreview.travelReductionPct ?? 42.2}%</span></td>
+                    <td className="text-end"><span className="st-status st-tone-teal">-{snap?.wavePreview.travelReductionPct ?? 42.2}%</span></td>
                   </tr>
                   <tr>
                     <td>Out-of-stock oversell mistakes</td>
                     <td className="num text-end">14 / qtr</td>
                     <td className="num text-end">0 / qtr</td>
-                    <td className="text-end"><span className="st-tag st-tone-teal">-100%</span></td>
+                    <td className="text-end"><span className="st-status st-tone-teal">-100%</span></td>
                   </tr>
                   <tr>
                     <td>Unapproved low-profit quotes</td>
                     <td className="num text-end">19.4%</td>
                     <td className="num text-end">0.0%</td>
-                    <td className="text-end"><span className="st-tag st-tone-teal">-100%</span></td>
+                    <td className="text-end"><span className="st-status st-tone-teal">-100%</span></td>
                   </tr>
                 </tbody>
               </table>

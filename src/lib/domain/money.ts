@@ -160,6 +160,14 @@ export class Money {
     return Number(this.toFixed4());
   }
 
+  toNumber(): number {
+    return this.toNumberForDisplay();
+  }
+
+  toFixed(decimals: number = 2): string {
+    return decimals === 4 ? this.toFixed4() : this.toFixed2();
+  }
+
   gt(other: Money): boolean {
     this.assertSameCurrency(other);
     return this.units > other.units;

@@ -402,7 +402,7 @@ export default function InventoryPage() {
                       <td className="num text-end">{v.onHand}</td>
                       <td className="num text-end">{v.reserved}</td>
                       <td className="text-end">
-                        <span className={`st-tag ${v.available > 60 ? "st-tone-teal" : "st-tone-amber"}`}>
+                        <span className={`st-status ${v.available > 60 ? "st-tone-teal" : "st-tone-amber"}`}>
                           {v.available} left
                         </span>
                       </td>

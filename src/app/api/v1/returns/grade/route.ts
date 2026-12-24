@@ -4,7 +4,7 @@ import { assertRolePermission, parseRoleHeader } from "@/lib/auth/rbac";
 import { gradeReturnItem } from "@/lib/domain/wmsReturns";
 import { appendLedgerEvent } from "@/lib/domain/inventoryLedger";
 import { appendAuditEntry } from "@/lib/domain/auditObservabilityFlags";
-import { buildPublicSnapshot, getTradeState } from "@/lib/store/tradeStore";
+import { buildPublicSnapshot, creditOutletRefurbPool, getTradeState } from "@/lib/store/tradeStore";
 
 const BodySchema = z.object({
   rmaNumber: z.string().default("RMA-2026-771"),
@@ -34,6 +34,9 @@ export async function POST(req: Request) {
         referenceId: parsed.rmaNumber,
         actorRole: role,
       });
+    }
+    if (parsed.grade === "GRADE_B_REFURBISH") {
+      creditOutletRefurbPool(parsed.quantity);
     }
     appendAuditEntry(state.auditChain, role, `RMA_${parsed.grade}`, parsed.rmaNumber, {
       quantity: parsed.quantity,

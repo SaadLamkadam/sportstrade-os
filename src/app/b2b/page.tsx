@@ -267,7 +267,7 @@ export default function B2BPage() {
                       <td className="num text-end">EUR {q.pocketPriceEur}</td>
                       <td className="num text-end">{q.pocketMarginPct}%</td>
                       <td>
-                        <span className={`st-tag ${q.status === "PENDING_APPROVAL" ? "st-tone-amber" : "st-tone-teal"}`}>
+                        <span className={`st-status ${q.status === "PENDING_APPROVAL" ? "st-tone-amber" : "st-tone-teal"}`}>
                           {q.status === "PENDING_APPROVAL" ? "Needs OK" : "Approved"}
                         </span>
                       </td>
@@ -340,7 +340,7 @@ export default function B2BPage() {
                         </div>
                       </td>
                       <td>
-                        <span className={`st-tag ${r.exposure.onHold ? "st-tone-amber" : "st-tone-teal"}`}>
+                        <span className={`st-status ${r.exposure.onHold ? "st-tone-amber" : "st-tone-teal"}`}>
                           {r.exposure.onHold ? "Paused (Overdue)" : "Good to Order"}
                         </span>
                       </td>

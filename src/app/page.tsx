@@ -24,9 +24,9 @@ const INITIAL_TASKS: QueueTask[] = [
 ];
 
 function tagClass(status: QueueTask["status"]) {
-  if (status === "Done" || status === "Tip Ready") return "st-tag st-tone-teal";
-  if (status === "Paused" || status === "Waiting" || status === "Needs OK") return "st-tag st-tone-amber";
-  return "st-tag st-tone-neutral";
+  if (status === "Done" || status === "Tip Ready") return "st-status st-tone-teal";
+  if (status === "Paused" || status === "Waiting" || status === "Needs OK") return "st-status st-tone-amber";
+  return "st-status st-tone-neutral";
 }
 
 export default function HomePage() {
@@ -251,7 +251,7 @@ export default function HomePage() {
                 <tbody>
                   {(snap?.auditRecent ?? []).slice(0, 5).map((a) => (
                     <tr key={a.seq}>
-                      <td><span className="st-tag st-tone-cobalt">{a.actorRole}</span></td>
+                      <td><span className="st-status st-tone-cobalt">{a.actorRole}</span></td>
                       <td>{a.action.replaceAll("_", " ").toLowerCase()}</td>
                       <td className="num small">{a.entityId}</td>
                     </tr>

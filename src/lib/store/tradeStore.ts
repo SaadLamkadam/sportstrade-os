@@ -30,6 +30,51 @@ import {
   type TraceSpan,
 } from "@/lib/domain/auditObservabilityFlags";
 import { nowUtc } from "@/lib/domain/errors";
+import { transitionOrderState, type OrderLifecycleEvent, type OrderLifecycleState } from "@/lib/domain/orderMachine";
+import { evaluateShopOrderPolicy, type ShopChannelType } from "@/lib/domain/policyRulesEngine";
+
+export interface ShopChannel {
+  slug: string;
+  name: string;
+  channel: ShopChannelType;
+  discountPct: number;
+  vatRatePct: number;
+  active: boolean;
+  outletRefurbUnits: number;
+  grossRevenueEur: number;
+  realizedMarginEur: number;
+  ordersCount: number;
+  accentHex: string;
+  tagline: string;
+}
+
+export interface OmnichannelOrderLine {
+  sku: string;
+  size: string;
+  color: string;
+  quantity: number;
+  unitPriceEur: string;
+  unitCostEur: string;
+}
+
+export interface OmnichannelOrder {
+  id: string;
+  shopSlug: string;
+  shopName: string;
+  channel: ShopChannelType;
+  customerName: string;
+  status: OrderLifecycleState;
+  lines: OmnichannelOrderLine[];
+  totalUnits: number;
+  subtotalExVatEur: string;
+  vatEur: string;
+  totalIncVatEur: string;
+  realizedMarginEur: string;
+  pocketMarginPct: number;
+  firedRules: string[];
+  invoiceNo: string | null;
+  createdAtUtc: string;
+}
 
 export interface B2BQuoteRecord {
   id: string;
@@ -57,6 +102,8 @@ export interface TradeState {
   slottingItems: SlottingItem[];
   pickTasks: PickTask[];
   flags: FeatureFlag[];
+  shops: ShopChannel[];
+  orders: OmnichannelOrder[];
   auditChain: AuditEntry[];
   traceSpans: TraceSpan[];
   metrics: {
@@ -446,6 +493,140 @@ function buildSeedState(): TradeState {
     "2026-12-23T11:00:00.000Z",
   );
 
+  const shops: ShopChannel[] = [
+    {
+      slug: "malta-athletics",
+      name: "Malta Athletics Flagship",
+      channel: "B2C_WEB",
+      discountPct: 0,
+      vatRatePct: 18,
+      active: true,
+      outletRefurbUnits: 0,
+      grossRevenueEur: 14900,
+      realizedMarginEur: 8940,
+      ordersCount: 42,
+      accentHex: "#1d4ed8",
+      tagline: "Public online sports store with Malta 18% VAT.",
+    },
+    {
+      slug: "valletta-fc-club",
+      name: "Valletta FC Club Shop",
+      channel: "CLUB_MICROSHOP",
+      discountPct: 15,
+      vatRatePct: 18,
+      active: true,
+      outletRefurbUnits: 0,
+      grossRevenueEur: 6820,
+      realizedMarginEur: 3110,
+      ordersCount: 28,
+      accentHex: "#0f766e",
+      tagline: "Team micro-shop with 15% club member savings.",
+    },
+    {
+      slug: "hal-far-outlet",
+      name: "Hal Far Outlet & POS",
+      channel: "OUTLET_POS",
+      discountPct: 25,
+      vatRatePct: 18,
+      active: true,
+      outletRefurbUnits: 14,
+      grossRevenueEur: 3940,
+      realizedMarginEur: 1420,
+      ordersCount: 19,
+      accentHex: "#b45309",
+      tagline: "Open-box Grade B returns and clearance counter.",
+    },
+    {
+      slug: "med-b2b-portal",
+      name: "Mediterranean B2B Portal",
+      channel: "B2B_PORTAL",
+      discountPct: 32,
+      vatRatePct: 0,
+      active: true,
+      outletRefurbUnits: 0,
+      grossRevenueEur: 28400,
+      realizedMarginEur: 9650,
+      ordersCount: 12,
+      accentHex: "#0f2744",
+      tagline: "Wholesale dealer ordering with credit limit gates.",
+    },
+  ];
+
+  const orders: OmnichannelOrder[] = [
+    {
+      id: "OMN-2026-401",
+      shopSlug: "malta-athletics",
+      shopName: "Malta Athletics Flagship",
+      channel: "B2C_WEB",
+      customerName: "Sliema Runner Club",
+      status: "CONFIRMED",
+      lines: [{ sku: "RUN-CARB-01", size: "EU 42", color: "Harbor Teal", quantity: 2, unitPriceEur: "149.00", unitCostEur: "58.40" }],
+      totalUnits: 2,
+      subtotalExVatEur: "298.00",
+      vatEur: "53.64",
+      totalIncVatEur: "351.64",
+      realizedMarginEur: "181.20",
+      pocketMarginPct: 60.8,
+      firedRules: [],
+      invoiceNo: null,
+      createdAtUtc: "2026-12-23T09:05:00.000Z",
+    },
+    {
+      id: "OMN-2026-402",
+      shopSlug: "valletta-fc-club",
+      shopName: "Valletta FC Club Shop",
+      channel: "CLUB_MICROSHOP",
+      customerName: "Valletta U19 Squad",
+      status: "PICKING",
+      lines: [{ sku: "FBL-MTC-05", size: "Size 5", color: "White/Amber", quantity: 10, unitPriceEur: "33.15", unitCostEur: "11.80" }],
+      totalUnits: 10,
+      subtotalExVatEur: "331.50",
+      vatEur: "59.67",
+      totalIncVatEur: "391.17",
+      realizedMarginEur: "213.50",
+      pocketMarginPct: 64.4,
+      firedRules: [],
+      invoiceNo: null,
+      createdAtUtc: "2026-12-23T09:45:00.000Z",
+    },
+    {
+      id: "OMN-2026-403",
+      shopSlug: "med-b2b-portal",
+      shopName: "Mediterranean B2B Portal",
+      channel: "B2B_PORTAL",
+      customerName: "Catania Padel Club",
+      status: "HOLD_REVIEW",
+      lines: [{ sku: "PAD-PRO-09", size: "OS", color: "Petrol Slate", quantity: 8, unitPriceEur: "128.52", unitCostEur: "64.20" }],
+      totalUnits: 8,
+      subtotalExVatEur: "1028.16",
+      vatEur: "0.00",
+      totalIncVatEur: "1028.16",
+      realizedMarginEur: "514.56",
+      pocketMarginPct: 50.0,
+      firedRules: ["b2b-overdue-credit-hold"],
+      invoiceNo: null,
+      createdAtUtc: "2026-12-23T10:15:00.000Z",
+    },
+    {
+      id: "OMN-2026-404",
+      shopSlug: "hal-far-outlet",
+      shopName: "Hal Far Outlet & POS",
+      channel: "OUTLET_POS",
+      customerName: "Walk-In Counter #14",
+      status: "INVOICED",
+      lines: [{ sku: "RUN-CARB-01", size: "EU 41", color: "Harbor Teal", quantity: 1, unitPriceEur: "111.75", unitCostEur: "58.40" }],
+      totalUnits: 1,
+      subtotalExVatEur: "111.75",
+      vatEur: "20.12",
+      totalIncVatEur: "131.87",
+      realizedMarginEur: "53.35",
+      pocketMarginPct: 47.7,
+      firedRules: [],
+      invoiceNo: "INV-MT-2026-1001",
+      createdAtUtc: "2026-12-22T16:40:00.000Z",
+    },
+  ];
+
   return {
     entityName: "Valletta Athletic Imports Ltd [SYNTHETIC]",
     eori: "MT99204100SYNTH",
@@ -459,6 +640,8 @@ function buildSeedState(): TradeState {
     slottingItems,
     pickTasks,
     flags,
+    shops,
+    orders,
     auditChain,
     traceSpans: [],
     metrics: {
@@ -472,7 +655,34 @@ function buildSeedState(): TradeState {
   };
 }
 
-const globalForTrade = globalThis as unknown as { __sportstradeState?: TradeState };
+const globalForTrade = globalThis as unknown as {
+  __sportstradeState?: TradeState;
+  __sportstradeUndoStack?: Array<{ label: string; snapshotJson: string }>;
+};
+
+export function pushUndoCheckpoint(label: string) {
+  if (!globalForTrade.__sportstradeUndoStack) {
+    globalForTrade.__sportstradeUndoStack = [];
+  }
+  const s = getTradeState();
+  globalForTrade.__sportstradeUndoStack.push({
+    label,
+    snapshotJson: JSON.stringify(s),
+  });
+  if (globalForTrade.__sportstradeUndoStack.length > 15) {
+    globalForTrade.__sportstradeUndoStack.shift();
+  }
+}
+
+export function restoreLastCheckpoint(actorRole: string): { restored: boolean; label: string | null } {
+  const stack = globalForTrade.__sportstradeUndoStack ?? [];
+  const last = stack.pop();
+  if (!last) return { restored: false, label: null };
+  const parsed = JSON.parse(last.snapshotJson) as TradeState;
+  globalForTrade.__sportstradeState = parsed;
+  appendAuditEntry(parsed.auditChain, actorRole, "UNDO_RESTORED", "CHECKPOINT", { restoredLabel: last.label }, nowUtc());
+  return { restored: true, label: last.label };
+}
 
 export function getTradeState(): TradeState {
   if (!globalForTrade.__sportstradeState) {
@@ -525,6 +735,13 @@ export function buildPublicSnapshot() {
     slotting,
     wavePreview,
     flags: s.flags,
+    shops: s.shops,
+    orders: s.orders,
+    undoAvailable: (globalForTrade.__sportstradeUndoStack?.length ?? 0) > 0,
+    undoLastLabel:
+      globalForTrade.__sportstradeUndoStack && globalForTrade.__sportstradeUndoStack.length > 0
+        ? globalForTrade.__sportstradeUndoStack[globalForTrade.__sportstradeUndoStack.length - 1].label
+        : null,
     auditRecent: s.auditChain.slice(-8).reverse(),
     traceSpans: s.traceSpans.slice(-10).reverse(),
     metrics: s.metrics,
@@ -722,6 +939,261 @@ export function upsertPickTask(actorRole: string, payload: PickTask) {
 
 export function deletePickTask(actorRole: string, orderId: string, sku: string) {
   const s = getTradeState();
+  pushUndoCheckpoint(`Delete pick ${orderId}`);
   s.pickTasks = s.pickTasks.filter((p) => !(p.orderId === orderId && p.sku === sku));
   appendAuditEntry(s.auditChain, actorRole, "PICK_LINE_REMOVED", `${orderId}-${sku}`, {}, nowUtc());
+}
+
+export function upsertShop(
+  actorRole: string,
+  payload: {
+    slug: string;
+    name: string;
+    channel: ShopChannelType;
+    discountPct: number;
+    vatRatePct: number;
+    active?: boolean;
+    accentHex?: string;
+    tagline?: string;
+  },
+) {
+  const s = getTradeState();
+  const cleanSlug = payload.slug
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-|-$/g, "");
+  pushUndoCheckpoint(`Save shop ${cleanSlug}`);
+  const existing = s.shops.find((sh) => sh.slug === cleanSlug);
+  if (existing) {
+    existing.name = payload.name.trim() || existing.name;
+    existing.channel = payload.channel;
+    existing.discountPct = Math.max(0, Math.min(60, Number(payload.discountPct)));
+    existing.vatRatePct = Math.max(0, Math.min(27, Number(payload.vatRatePct)));
+    if (typeof payload.active === "boolean") existing.active = payload.active;
+    if (payload.accentHex) existing.accentHex = payload.accentHex;
+    if (payload.tagline) existing.tagline = payload.tagline;
+    appendAuditEntry(s.auditChain, actorRole, "SHOP_UPDATED", cleanSlug, { name: existing.name, channel: existing.channel }, nowUtc());
+    return existing;
+  }
+  const created: ShopChannel = {
+    slug: cleanSlug || `shop-${Date.now().toString().slice(-4)}`,
+    name: payload.name.trim() || "New Club Shop",
+    channel: payload.channel,
+    discountPct: Math.max(0, Math.min(60, Number(payload.discountPct))),
+    vatRatePct: Math.max(0, Math.min(27, Number(payload.vatRatePct))),
+    active: payload.active ?? true,
+    outletRefurbUnits: 0,
+    grossRevenueEur: 0,
+    realizedMarginEur: 0,
+    ordersCount: 0,
+    accentHex: payload.accentHex || "#0f766e",
+    tagline: payload.tagline || "Custom storefront launched from SportsTrade OS.",
+  };
+  s.shops.unshift(created);
+  appendAuditEntry(s.auditChain, actorRole, "SHOP_CREATED", created.slug, { name: created.name, channel: created.channel }, nowUtc());
+  return created;
+}
+
+export function cloneShop(actorRole: string, sourceSlug: string): ShopChannel | null {
+  const s = getTradeState();
+  const src = s.shops.find((sh) => sh.slug === sourceSlug);
+  if (!src) return null;
+  pushUndoCheckpoint(`Clone shop ${sourceSlug}`);
+  const copy: ShopChannel = {
+    ...src,
+    slug: `${src.slug}-copy-${Date.now().toString().slice(-3)}`,
+    name: `${src.name} Copy`,
+    grossRevenueEur: 0,
+    realizedMarginEur: 0,
+    ordersCount: 0,
+  };
+  s.shops.unshift(copy);
+  appendAuditEntry(s.auditChain, actorRole, "SHOP_CLONED", copy.slug, { sourceSlug }, nowUtc());
+  return copy;
+}
+
+export function deleteShop(actorRole: string, slug: string) {
+  const s = getTradeState();
+  pushUndoCheckpoint(`Delete shop ${slug}`);
+  s.shops = s.shops.filter((sh) => sh.slug !== slug);
+  appendAuditEntry(s.auditChain, actorRole, "SHOP_DELETED", slug, {}, nowUtc());
+}
+
+export async function checkoutShopOrder(
+  actorRole: string,
+  input: {
+    shopSlug: string;
+    customerName: string;
+    riskSignal: "standard" | "bot" | "overdue_b2b";
+    lines: Array<{ sku: string; size: string; color: string; quantity: number }>;
+  },
+) {
+  const s = getTradeState();
+  const shop = s.shops.find((sh) => sh.slug === input.shopSlug);
+  if (!shop) {
+    return { ok: false as const, code: "ST-4004", detail: "Shop not found." };
+  }
+  const activeLines = input.lines.filter((l) => l.quantity > 0);
+  if (activeLines.length === 0) {
+    return { ok: false as const, code: "ST-4002", detail: "Select at least one size quantity." };
+  }
+
+  pushUndoCheckpoint(`Checkout ${shop.slug}`);
+  const distinctSizes = new Set(activeLines.map((l) => l.size)).size;
+  const totalQty = activeLines.reduce((acc, l) => acc + l.quantity, 0);
+  const firstVar = s.variants.find((v) => v.sku === activeLines[0].sku) ?? s.variants[0];
+
+  const policy = await evaluateShopOrderPolicy({
+    channel: shop.channel,
+    unitMsrpEur: firstVar?.msrpExVatEur ?? "149.00",
+    unitLandedCostEur: firstVar?.unitLandedCostEur ?? "58.40",
+    quantity: totalQty,
+    shopDiscountPct: shop.discountPct,
+    vatRatePct: shop.vatRatePct,
+    distinctSizes,
+    riskSignal: input.riskSignal,
+    overdue60dPlusEur: input.riskSignal === "overdue_b2b" ? 4200 : 0,
+    guardrailsEnabled: true,
+  });
+
+  if (policy.decision === "REJECT") {
+    appendAuditEntry(s.auditChain, actorRole, "ORDER_REJECTED_MARGIN", shop.slug, { firedRules: policy.firedRules }, nowUtc());
+    return { ok: false as const, code: "ST-2003", detail: "Order blocked: margin below 18% safety floor.", firedRules: policy.firedRules };
+  }
+
+  const orderId = `OMN-2026-${Math.floor(500 + Math.random() * 499)}`;
+  const status: OrderLifecycleState = policy.decision === "HOLD_REVIEW" ? "HOLD_REVIEW" : "CONFIRMED";
+  const ts = nowUtc();
+
+  const orderLines: OmnichannelOrderLine[] = activeLines.map((l) => {
+    const v = s.variants.find((x) => x.sku === l.sku && x.size === l.size) ?? firstVar;
+    return {
+      sku: l.sku,
+      size: l.size,
+      color: l.color,
+      quantity: l.quantity,
+      unitPriceEur: policy.unitPriceExVatEur,
+      unitCostEur: v?.unitLandedCostEur ?? "58.40",
+    };
+  });
+
+  const order: OmnichannelOrder = {
+    id: orderId,
+    shopSlug: shop.slug,
+    shopName: shop.name,
+    channel: shop.channel,
+    customerName: input.customerName.trim() || "Walk-In Customer",
+    status,
+    lines: orderLines,
+    totalUnits: totalQty,
+    subtotalExVatEur: policy.subtotalExVatEur,
+    vatEur: policy.vatEur,
+    totalIncVatEur: policy.totalIncVatEur,
+    realizedMarginEur: policy.realizedMarginEur,
+    pocketMarginPct: policy.pocketMarginPct,
+    firedRules: policy.firedRules,
+    invoiceNo: null,
+    createdAtUtc: ts,
+  };
+
+  s.orders.unshift(order);
+  shop.ordersCount += 1;
+
+  if (status === "CONFIRMED") {
+    shop.grossRevenueEur = Math.round((shop.grossRevenueEur + Number(policy.subtotalExVatEur)) * 100) / 100;
+    shop.realizedMarginEur = Math.round((shop.realizedMarginEur + Number(policy.realizedMarginEur)) * 100) / 100;
+    for (const l of orderLines) {
+      const v = s.variants.find((x) => x.sku === l.sku && x.size === l.size && x.color === l.color);
+      if (v) {
+        appendLedgerEvent(s.variants, s.ledgerEvents, {
+          idempotencyKey: `ord-res-${orderId}-${l.sku}-${l.size}`,
+          eventType: "STOCK_RESERVED",
+          sku: l.sku,
+          size: l.size,
+          color: l.color,
+          warehouseBin: v.warehouseBin,
+          quantityDelta: 0,
+          reservedDelta: l.quantity,
+          allocatedDelta: 0,
+          referenceId: orderId,
+          actorRole: (actorRole === "buyer" || actorRole === "retailer" || actorRole === "warehouse" ? actorRole : "admin"),
+          occurredAtUtc: ts,
+        });
+        s.pickTasks.push({
+          orderId,
+          sku: l.sku,
+          size: l.size,
+          color: l.color,
+          qty: l.quantity,
+          warehouseBin: v.warehouseBin,
+          zone: v.abcZone,
+          aisle: 1,
+          bay: 2,
+        });
+      }
+    }
+  } else {
+    s.metrics.fraudBlocks += 1;
+  }
+
+  appendAuditEntry(s.auditChain, actorRole, status === "HOLD_REVIEW" ? "ORDER_HELD_GUARDRAIL" : "ORDER_CONFIRMED", orderId, { shop: shop.slug, status, firedRules: policy.firedRules }, ts);
+  return { ok: true as const, order, policy };
+}
+
+export function transitionOmnichannelOrder(
+  actorRole: string,
+  orderId: string,
+  event: OrderLifecycleEvent,
+) {
+  const s = getTradeState();
+  const order = s.orders.find((o) => o.id === orderId);
+  if (!order) {
+    return { ok: false as const, code: "ST-4004", detail: "Order not found." };
+  }
+  const result = transitionOrderState(order.status, event);
+  if (!result.valid) {
+    return { ok: false as const, code: "ST-4009", detail: result.reason ?? "Invalid transition." };
+  }
+
+  pushUndoCheckpoint(`Transition ${orderId} to ${result.nextState}`);
+  order.status = result.nextState;
+  const ts = nowUtc();
+
+  if (result.nextState === "INVOICED" && !order.invoiceNo) {
+    order.invoiceNo = `INV-MT-2026-${Math.floor(1002 + Math.random() * 899)}`;
+  }
+
+  if (result.nextState === "SHIPPED") {
+    for (const l of order.lines) {
+      const v = s.variants.find((x) => x.sku === l.sku && x.size === l.size && x.color === l.color);
+      if (v) {
+        appendLedgerEvent(s.variants, s.ledgerEvents, {
+          idempotencyKey: `ord-ship-${orderId}-${l.sku}-${l.size}`,
+          eventType: "ORDER_SHIPPED",
+          sku: l.sku,
+          size: l.size,
+          color: l.color,
+          warehouseBin: v.warehouseBin,
+          quantityDelta: -l.quantity,
+          reservedDelta: -l.quantity,
+          allocatedDelta: 0,
+          referenceId: orderId,
+          actorRole: (actorRole === "buyer" || actorRole === "retailer" || actorRole === "warehouse" ? actorRole : "admin"),
+          occurredAtUtc: ts,
+        });
+      }
+    }
+  }
+
+  appendAuditEntry(s.auditChain, actorRole, `ORDER_${result.nextState}`, orderId, { event: event.type, invoiceNo: order.invoiceNo }, ts);
+  return { ok: true as const, order };
+}
+
+export function creditOutletRefurbPool(qty: number) {
+  const s = getTradeState();
+  const outlet = s.shops.find((sh) => sh.slug === "hal-far-outlet");
+  if (outlet) {
+    outlet.outletRefurbUnits += Math.max(0, qty);
+  }
 }

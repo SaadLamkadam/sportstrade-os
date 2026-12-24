@@ -269,7 +269,7 @@ export default function WmsPage() {
                           <td>{s.sku} ({s.size})</td>
                           <td className="num text-end">{s.monthlyPicks}</td>
                           <td>
-                            <span className={`st-tag ${s.misSlotted ? "st-tone-amber" : "st-tone-teal"}`}>
+                            <span className={`st-status ${s.misSlotted ? "st-tone-amber" : "st-tone-teal"}`}>
                               {s.misSlotted ? `Move to ${s.recommendedZone}` : `Zone ${s.currentZone} OK`}
                             </span>
                           </td>

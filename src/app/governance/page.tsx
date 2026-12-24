@@ -133,7 +133,7 @@ export default function GovernancePage() {
                     <tr key={f.key}>
                       <td className="fw-medium">{f.key.replaceAll("_", " ")}</td>
                       <td>
-                        <span className={`st-tag ${f.enabled ? "st-tone-teal" : "st-tone-amber"}`}>
+                        <span className={`st-status ${f.enabled ? "st-tone-teal" : "st-tone-amber"}`}>
                           {f.enabled ? "On" : "Off"}
                         </span>
                       </td>
@@ -219,7 +219,7 @@ export default function GovernancePage() {
                   {pagedAudit.map((a) => (
                     <tr key={a.seq}>
                       <td className="num text-end">{a.seq}</td>
-                      <td><span className="st-tag st-tone-cobalt">{a.actorRole}</span></td>
+                      <td><span className="st-status st-tone-cobalt">{a.actorRole}</span></td>
                       <td>{a.action.replaceAll("_", " ").toLowerCase()}</td>
                       <td className="num small">{a.entityId}</td>
                     </tr>

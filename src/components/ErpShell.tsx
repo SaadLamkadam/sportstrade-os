@@ -16,8 +16,16 @@ import {
   HelpCircle,
   Terminal,
   UserCheck,
+  ShoppingBag,
+  ClipboardList,
+  FlaskConical,
+  Gauge,
+  Search,
+  Undo2,
 } from "lucide-react";
 import { useTrade, type Role } from "./TradeProvider";
+import { CommandPalette } from "./CommandPalette";
+import { UsabilityTelemetry } from "./UsabilityTelemetry";
 
 interface ErpShellProps {
   breadcrumb: string;
@@ -34,9 +42,10 @@ const ROLE_LABELS: Record<Role, string> = {
 
 export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellProps) {
   const pathname = usePathname();
-  const { role, setRole, theme, cycleTheme, statusMsg, receipt } = useTrade();
+  const { snap, role, setRole, theme, cycleTheme, statusMsg, receipt, undoLastAction } = useTrade();
   const [toastOpen, setToastOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [cmdkOpen, setCmdkOpen] = useState(false);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-bs-theme", theme === "dark" ? "dark" : "light");
@@ -49,11 +58,31 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
     return () => clearTimeout(timer);
   }, [statusMsg]);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdkOpen((v) => !v);
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
+        const tag = (e.target as HTMLElement | null)?.tagName ?? "";
+        if (tag !== "INPUT" && tag !== "TEXTAREA" && snap?.undoAvailable) {
+          e.preventDefault();
+          void undoLastAction();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [snap?.undoAvailable, undoLastAction]);
+
   const navGroups = [
     {
       label: "Daily Work",
       items: [
         { href: "/", label: "Overview", icon: LayoutDashboard },
+        { href: "/shops", label: "Shops & Storefronts", icon: ShoppingBag },
+        { href: "/orders", label: "Orders & Invoicing", icon: ClipboardList },
         { href: "/imports", label: "Incoming Ships", icon: Ship },
         { href: "/b2b", label: "Wholesale & Credit", icon: Store },
       ],
@@ -66,8 +95,10 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
       ],
     },
     {
-      label: "Safety & Proof",
+      label: "Labs & Proof",
       items: [
+        { href: "/scenarios", label: "Scenario Builder", icon: FlaskConical },
+        { href: "/usability-lab", label: "Usability Lab", icon: Gauge },
         { href: "/governance", label: "Order Safety & Log", icon: ShieldCheck },
         { href: "/case-studies", label: "Results & Video", icon: PlayCircle },
       ],
@@ -82,7 +113,7 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
           <ul className="nav flex-column gap-1 px-2">
             {group.items.map((item) => {
               const Icon = item.icon;
-              const active = pathname === item.href;
+              const active = pathname === item.href || (item.href === "/shops" && pathname.startsWith("/store/"));
               return (
                 <li key={item.href} className="nav-item">
                   <Link
@@ -104,6 +135,9 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
 
   return (
     <>
+      <UsabilityTelemetry />
+      <CommandPalette open={cmdkOpen} onClose={() => setCmdkOpen(false)} />
+
       <a href="#main" className="skip-link">
         Skip to main content
       </a>
@@ -121,7 +155,7 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
           {renderNav()}
           <div className="mt-auto px-3 pt-3 st-sidebar-footer small">
             <div className="fw-semibold text-white">Malta EU Trade Hub</div>
-            <div className="st-mono">SYNTHETIC DEMO</div>
+            <div className="st-mono">Synthetic Demo</div>
           </div>
         </aside>
 
@@ -175,6 +209,28 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
             </div>
 
             <div className="ms-auto d-flex flex-wrap align-items-center gap-2">
+              <button
+                type="button"
+                className="btn btn-outline-secondary"
+                onClick={() => setCmdkOpen(true)}
+                aria-label="Open command search (Cmd+K)"
+              >
+                <Search size={16} aria-hidden="true" />
+                <span className="d-none d-xl-inline">Find (Cmd+K)</span>
+              </button>
+
+              {snap?.undoAvailable && (
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary"
+                  onClick={() => void undoLastAction()}
+                  aria-label="Undo last change"
+                >
+                  <Undo2 size={16} aria-hidden="true" />
+                  <span className="d-none d-md-inline">Undo</span>
+                </button>
+              )}
+
               <div className="dropdown">
                 <button
                   type="button"
@@ -250,10 +306,10 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
               <div>
                 <h2 className="h6 mb-1">SportsTrade Malta (Sample Data)</h2>
                 <div className="small text-body-secondary">
-                  Valletta Athletic Imports Ltd · All names and numbers are synthetic.
+                  Valletta Athletic Imports Ltd. All names and numbers are synthetic.
                 </div>
               </div>
-              <div className="d-flex flex-wrap gap-3 small">
+              <div className="d-flex flex-wrap gap-2 small">
                 <a href="/api/v1/openapi.json" className="text-decoration-none">
                   API Spec
                 </a>
@@ -294,13 +350,13 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
               <div className="modal-body">
                 <ol className="mb-0 ps-3">
                   <li className="mb-2">
-                    Pick your view in the top bar (Manager, Import Buyer, Retail Shop, or Warehouse Staff).
+                    Press <strong>Cmd+K</strong> (or Ctrl+K) anytime to jump to any shop, order, scenario, or screen.
                   </li>
                   <li className="mb-2">
-                    Search, filter, sort, export CSV, or add/edit/delete rows directly inside each workspace table.
+                    Create a shop in <strong>Shops &amp; Storefronts</strong>, place an order on its live storefront, and ship it in <strong>Orders &amp; Invoicing</strong>.
                   </li>
                   <li>
-                    Open the <strong>API Log</strong> drawer anytime to inspect the exact JSON receipt from every action.
+                    Use <strong>Undo</strong> (or Ctrl+Z) after edits, and test shocks in <strong>Scenario Builder</strong> and <strong>Usability Lab</strong>.
                   </li>
                 </ol>
               </div>

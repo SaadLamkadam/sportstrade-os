@@ -284,7 +284,7 @@ export default function ImportsPage() {
                           <div className="small text-body-secondary">{c.originPort}</div>
                         </td>
                         <td>
-                          <span className={`st-tag ${c.risk.band === "HIGH" ? "st-tone-amber" : "st-tone-teal"}`}>
+                          <span className={`st-status ${c.risk.band === "HIGH" ? "st-tone-amber" : "st-tone-teal"}`}>
                             {c.risk.band === "HIGH" ? "High Risk" : "On Time"}
                           </span>
                         </td>
@@ -424,7 +424,7 @@ export default function ImportsPage() {
                       <td className="num text-end">{s.leadTimeMeanDays}</td>
                       <td className="num text-end">{s.defectRatePct}%</td>
                       <td>
-                        <span className={`st-tag ${s.tier === "A-Preferred" ? "st-tone-teal" : "st-tone-amber"}`}>
+                        <span className={`st-status ${s.tier === "A-Preferred" ? "st-tone-teal" : "st-tone-amber"}`}>
                           {s.tier}
                         </span>
                       </td>
