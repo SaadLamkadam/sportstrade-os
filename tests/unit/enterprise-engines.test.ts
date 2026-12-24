@@ -151,7 +151,7 @@ describe("SportsTrade OS Enterprise OSS Engines", () => {
   it("runs honest Red-Team audit report with explicit human study disclosure", async () => {
     const report = await evaluateRedTeamAudit(getTradeState());
     expect(report.p0Probes.length).toBe(12);
-    expect(report.tierVerdicts.length).toBe(4);
-    expect(report.humanStudyDisclosure).toContain("UNMEASURED");
+    expect(report.verificationScopes.length).toBe(4);
+    expect(report.humanStudyDisclosure).toContain("NOT MEASURED");
   });
 });

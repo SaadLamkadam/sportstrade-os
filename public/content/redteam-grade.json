@@ -1,6 +1,6 @@
 {
   "audit": {
-    "generatedAtUtc": "2026-12-24T07:52:57.094Z",
+    "generatedAtUtc": "2026-12-24T08:09:52.587Z",
     "p0Passed": 12,
     "p0Total": 12,
     "totalProbesPassed": 18,
@@ -15,10 +15,17 @@
       },
       {
         "id": "P0_NEGATIVE_FRACTIONAL",
-        "label": "Reject negative, zero, fractional, NaN qty",
+        "label": "Reject -999, negative, zero, fractional, NaN qty",
         "severity": "P0",
         "passed": true,
-        "evidence": "All 4 invalid inputs threw ST-1001."
+        "evidence": "All 5 invalid inputs threw ST-1001."
+      },
+      {
+        "id": "P0_LANDED_COST_CONSERVATION",
+        "label": "Landed cost sums FOB+Freight+Ins+THC+Duty+Haulage",
+        "severity": "P0",
+        "passed": true,
+        "evidence": "Total EUR 40816.32; exact EUR 0.00 remainder=true."
       },
       {
         "id": "P0_FOUR_BUCKET_MATH",
@@ -68,13 +75,6 @@
         "severity": "P0",
         "passed": true,
         "evidence": "Waterfall EUR 79.58 vs Storefront EUR 79.58."
-      },
-      {
-        "id": "P0_SYMMETRIC_SCENARIO_PNL",
-        "label": "Symmetric scenario P&L accounting",
-        "severity": "P0",
-        "passed": true,
-        "evidence": "Forfeited hold margin & refurb costs tracked explicitly."
       },
       {
         "id": "P0_CATALOG_AND_LOCATIONS_DEPTH",
@@ -135,148 +135,56 @@
         "evidence": "7/7 buckets indexed."
       }
     ],
-    "benchmarkCapabilities": [
+    "verificationScopes": [
       {
-        "capability": "Catalog & EAN-13 Barcodes",
-        "benchmarkPeers": "Shopify / Cin7",
-        "scoreOutOf10": 10,
-        "status": "Strong",
-        "gapNote": "Verified via bwip-js."
+        "scope": "Domain & Validation Invariants",
+        "status": "12/12 PASS",
+        "basis": "Automated runtime invariant probes executed on live server state.",
+        "tone": "teal"
       },
       {
-        "capability": "Customers & Aged AR",
-        "benchmarkPeers": "Odoo / Zoho",
-        "scoreOutOf10": 10,
-        "status": "Strong",
-        "gapNote": "AR payments lift holds live."
+        "scope": "OSS Protocol Adapters",
+        "status": "6/6 PASS",
+        "basis": "In-process barcode SVG, PDF, CSV, X12 EDI, HMAC, and Fuse.js checks.",
+        "tone": "cobalt"
       },
       {
-        "capability": "Purchasing (PO -> GRN)",
-        "benchmarkPeers": "Katana / Fishbowl",
-        "scoreOutOf10": 10,
-        "status": "Strong",
-        "gapNote": "Linked to containers & EDI 850."
+        "scope": "Human Usability & Screen Reader",
+        "status": "NOT MEASURED",
+        "basis": "No human SUS participant study or manual NVDA/VoiceOver audit conducted.",
+        "tone": "amber"
       },
       {
-        "capability": "4-Bucket Event Ledger",
-        "benchmarkPeers": "Cin7 / NetSuite",
-        "scoreOutOf10": 10,
-        "status": "Strong",
-        "gapNote": "Zero drift verified."
-      },
-      {
-        "capability": "Multi-Location Stock",
-        "benchmarkPeers": "Shopify / Katana",
-        "scoreOutOf10": 10,
-        "status": "Strong",
-        "gapNote": "3 locations + transfers."
-      },
-      {
-        "capability": "Scan Pick-Pack-Ship",
-        "benchmarkPeers": "ShipStation / Cin7",
-        "scoreOutOf10": 10,
-        "status": "Strong",
-        "gapNote": "GS1-128 + XState enforced."
-      },
-      {
-        "capability": "Order-Linked RMA",
-        "benchmarkPeers": "Shopify / Odoo",
-        "scoreOutOf10": 10,
-        "status": "Strong",
-        "gapNote": "Credit notes & outlet route."
-      },
-      {
-        "capability": "Order Detail & PDF Invoice",
-        "benchmarkPeers": "Shopify / Zoho",
-        "scoreOutOf10": 10,
-        "status": "Strong",
-        "gapNote": "Real jsPDF invoices."
-      },
-      {
-        "capability": "Signed Webhook Payments",
-        "benchmarkPeers": "Stripe / NetSuite",
-        "scoreOutOf10": 10,
-        "status": "Strong",
-        "gapNote": "HMAC-SHA256 verified."
-      },
-      {
-        "capability": "Malta / EU VAT Tax Rules",
-        "benchmarkPeers": "Odoo / NetSuite",
-        "scoreOutOf10": 10,
-        "status": "Strong",
-        "gapNote": "MT 18% & EU reverse-charge 0%."
-      },
-      {
-        "capability": "Auth & Server RBAC",
-        "benchmarkPeers": "NetSuite / Odoo",
-        "scoreOutOf10": 10,
-        "status": "Strong",
-        "gapNote": "Retailer read/write scoped."
-      },
-      {
-        "capability": "Fuse.js Global Search",
-        "benchmarkPeers": "Linear / Shopify",
-        "scoreOutOf10": 10,
-        "status": "Strong",
-        "gapNote": "7/7 entity buckets indexed."
-      },
-      {
-        "capability": "Unified B2B Price Waterfall",
-        "benchmarkPeers": "Cin7 / NetSuite",
-        "scoreOutOf10": 10,
-        "status": "Strong",
-        "gapNote": "Zero margin contradiction."
-      },
-      {
-        "capability": "Symmetric Scenario Engine",
-        "benchmarkPeers": "Custom Analytics",
-        "scoreOutOf10": 10,
-        "status": "Strong",
-        "gapNote": "Forfeited margin tracked."
-      },
-      {
-        "capability": "Bulk CSV Import (PapaParse)",
-        "benchmarkPeers": "Shopify / Cin7",
-        "scoreOutOf10": 10,
-        "status": "Strong",
-        "gapNote": "Zod row validation."
-      },
-      {
-        "capability": "ANSI X12 EDI (850 / 856 / 810)",
-        "benchmarkPeers": "Manhattan / Blue Yonder",
-        "scoreOutOf10": 10,
-        "status": "Strong",
-        "gapNote": "Software protocol layer verified."
+        "scope": "Production DB, Payments & Carriers",
+        "status": "DEMO SANDBOX",
+        "basis": "Synthetic in-memory store active. Live credentials required in /integrations.",
+        "tone": "amber"
       }
     ],
-    "tierVerdicts": [
+    "unmeasuredItems": [
       {
-        "tier": "Prototype & Domain Invariants",
-        "scoreOutOf10": 10,
-        "grade": "A+",
-        "basis": "12/12 live P0 probes passing."
+        "item": "System Usability Scale (Human SUS)",
+        "status": "NOT MEASURED",
+        "detail": "Requires moderated testing with real external users."
       },
       {
-        "tier": "Demo & Portfolio Credibility",
-        "scoreOutOf10": 10,
-        "grade": "A+",
-        "basis": "18/18 executable software probes passing."
+        "item": "Manual Screen-Reader Audit (NVDA / VoiceOver / JAWS)",
+        "status": "NOT MEASURED",
+        "detail": "Only automated axe-core DOM checks run in CI."
       },
       {
-        "tier": "SMB Multi-Domain Software Suite",
-        "scoreOutOf10": 10,
-        "grade": "A+",
-        "basis": "16/16 SMB software modules verified via runtime probes."
+        "item": "Live Postgres / Stripe / Carrier APIs",
+        "status": "NOT CONFIGURED",
+        "detail": "Running in sandbox fallback until production env keys are supplied."
       },
       {
-        "tier": "WMS & EDI Protocol Layer",
-        "scoreOutOf10": 10,
-        "grade": "A+",
-        "basis": "6/6 barcode/PDF/CSV/X12/HMAC probes passing."
+        "item": "Physical RF Scanners / ASRS Hardware",
+        "status": "OUT OF SCOPE",
+        "detail": "Software layer generates GS1-128 SVG barcodes only."
       }
     ],
     "statechartReachableStates": 10,
-    "humanStudyDisclosure": "Automated invariants, OSS protocol probes, and axe-core DOM checks run in CI. Human SUS score, manual screen-reader audit, live production API keys, and physical ASRS hardware are UNMEASURED / OUT OF SCOPE and NOT self-certified."
+    "humanStudyDisclosure": "This lab reports strictly factual PASS/FAIL automated invariant checks. Human SUS scores, manual assistive-technology audits, and live external production integrations are NOT MEASURED or NOT CONFIGURED and are never self-graded."
   },
   "scenarioProbes": {
     "overstock9999AttackBlocked": true,

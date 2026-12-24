@@ -5,9 +5,11 @@ import { AlertTriangle, Lock, ShieldCheck, ToggleRight } from "lucide-react";
 import { ErpShell } from "@/components/ErpShell";
 import { useTrade } from "@/components/TradeProvider";
 import { DataGridPagination, DataGridToolbar, exportRowsToCsv } from "@/components/CrudTableControls";
+import { canRole } from "@/lib/auth/rbac";
 
 export default function GovernancePage() {
-  const { snap, loading, callApi } = useTrade();
+  const { snap, role, loading, callApi } = useTrade();
+  const canToggleFlags = canRole(role, "flags:toggle");
   const [note, setNote] = useState<string | null>(null);
   const [noteWarn, setNoteWarn] = useState(false);
   const [logSearch, setLogSearch] = useState("");
@@ -138,19 +140,23 @@ export default function GovernancePage() {
                         </span>
                       </td>
                       <td className="text-end">
-                        <button
-                          type="button"
-                          className="btn btn-outline-secondary btn-sm-table"
-                          disabled={loading}
-                          onClick={() =>
-                            callApi(`Switch ${f.key}`, "/api/v1/flags", {
-                              method: "POST",
-                              body: { key: f.key, enabled: !f.enabled },
-                            })
-                          }
-                        >
-                          {f.enabled ? "Turn Off" : "Turn On"}
-                        </button>
+                        {canToggleFlags ? (
+                          <button
+                            type="button"
+                            className="btn btn-outline-secondary btn-sm-table"
+                            disabled={loading}
+                            onClick={() =>
+                              callApi(`Switch ${f.key}`, "/api/v1/flags", {
+                                method: "POST",
+                                body: { key: f.key, enabled: !f.enabled },
+                              })
+                            }
+                          >
+                            {f.enabled ? "Turn Off" : "Turn On"}
+                          </button>
+                        ) : (
+                          <span className="small text-body-secondary">Locked (Admin)</span>
+                        )}
                       </td>
                     </tr>
                   ))}

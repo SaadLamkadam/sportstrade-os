@@ -5,9 +5,13 @@ import { ArrowRightLeft, MapPin, Plus, Route, Truck } from "lucide-react";
 import { ErpShell } from "@/components/ErpShell";
 import { useTrade } from "@/components/TradeProvider";
 import { CrudModal, DataGridToolbar, exportRowsToCsv } from "@/components/CrudTableControls";
+import { canRole } from "@/lib/auth/rbac";
 
 export default function WmsPage() {
-  const { snap, loading, callApi } = useTrade();
+  const { snap, role, loading, callApi } = useTrade();
+  const canWave = canRole(role, "wms:wave");
+  const canPickPack = canRole(role, "wms:pick-pack");
+  const canGradeReturns = canRole(role, "returns:grade");
   const [note, setNote] = useState<string | null>(null);
   const [pickSearch, setPickSearch] = useState("");
   const [zoneFilter, setZoneFilter] = useState("ALL");
@@ -70,21 +74,29 @@ export default function WmsPage() {
             </p>
           </div>
           <div className="col-lg-5 d-flex flex-wrap gap-2 justify-content-lg-end">
-            <button type="button" className="btn btn-primary" disabled={loading} onClick={releaseWave}>
-              Send Pick List to Staff
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-secondary"
-              disabled={loading}
-              onClick={() => {
-                setForm({ orderId: `ORD-B2B-${Date.now().toString().slice(-3)}`, sku: "RUN-CARB-01", size: "EU 42", color: "Harbor Teal", qty: 4, warehouseBin: "HF-A01-02", zone: "A", aisle: 1, bay: 2 });
-                setModalOpen(true);
-              }}
-            >
-              <Plus size={16} aria-hidden="true" />
-              <span>Add Pick Line</span>
-            </button>
+            {canWave && (
+              <button type="button" className="btn btn-primary" disabled={loading} onClick={releaseWave}>
+                Send Pick List to Staff
+              </button>
+            )}
+            {canPickPack ? (
+              <button
+                type="button"
+                className="btn btn-outline-secondary"
+                disabled={loading}
+                onClick={() => {
+                  setForm({ orderId: `ORD-B2B-${Date.now().toString().slice(-3)}`, sku: "RUN-CARB-01", size: "EU 42", color: "Harbor Teal", qty: 4, warehouseBin: "HF-A01-02", zone: "A", aisle: 1, bay: 2 });
+                  setModalOpen(true);
+                }}
+              >
+                <Plus size={16} aria-hidden="true" />
+                <span>Add Pick Line</span>
+              </button>
+            ) : (
+              <span className="st-status st-tone-neutral align-self-center">
+                Read-Only Warehouse View ({role} role)
+              </span>
+            )}
           </div>
         </div>
       </section>
@@ -208,21 +220,25 @@ export default function WmsPage() {
                       <td>{p.sku} ({p.size})</td>
                       <td className="num text-end fw-semibold">{p.qty}</td>
                       <td className="text-end">
-                        <div className="d-inline-flex gap-2">
-                          <button
-                            type="button"
-                            className="btn btn-outline-secondary btn-sm-table"
-                            onClick={() => {
-                              setForm({ orderId: p.orderId, sku: p.sku, size: p.size, color: p.color, qty: p.qty, warehouseBin: p.warehouseBin, zone: (p.zone === "B" || p.zone === "C" ? p.zone : "A"), aisle: p.aisle, bay: p.bay });
-                              setModalOpen(true);
-                            }}
-                          >
-                            Edit
-                          </button>
-                          <button type="button" className="btn btn-outline-secondary btn-sm-table" disabled={loading} onClick={() => deletePick(p.orderId, p.sku)}>
-                            Delete
-                          </button>
-                        </div>
+                        {canPickPack ? (
+                          <div className="d-inline-flex gap-2">
+                            <button
+                              type="button"
+                              className="btn btn-outline-secondary btn-sm-table"
+                              onClick={() => {
+                                setForm({ orderId: p.orderId, sku: p.sku, size: p.size, color: p.color, qty: p.qty, warehouseBin: p.warehouseBin, zone: (p.zone === "B" || p.zone === "C" ? p.zone : "A"), aisle: p.aisle, bay: p.bay });
+                                setModalOpen(true);
+                              }}
+                            >
+                              Edit
+                            </button>
+                            <button type="button" className="btn btn-outline-secondary btn-sm-table" disabled={loading} onClick={() => deletePick(p.orderId, p.sku)}>
+                              Delete
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="small text-body-secondary">View only</span>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -238,17 +254,23 @@ export default function WmsPage() {
                 <p className="small text-body-secondary mb-3">
                   Pick the condition of returned items. Stock updates right away.
                 </p>
-                <div className="d-grid gap-2">
-                  <button type="button" className="btn btn-outline-secondary justify-content-start" disabled={loading} onClick={() => gradeReturn("GRADE_A_RESTOCK", "Like New Return")}>
-                    Like New: Put Back on Shelf
-                  </button>
-                  <button type="button" className="btn btn-outline-secondary justify-content-start" disabled={loading} onClick={() => gradeReturn("GRADE_B_REFURBISH", "Open Box Return")}>
-                    Open Box: Clean &amp; Sell in Outlet (-25%)
-                  </button>
-                  <button type="button" className="btn btn-outline-secondary justify-content-start" disabled={loading} onClick={() => gradeReturn("GRADE_C_DEFECT_CLAIM", "Factory Fault Return")}>
-                    Factory Fault: Claim Supplier Refund
-                  </button>
-                </div>
+                {canGradeReturns ? (
+                  <div className="d-grid gap-2">
+                    <button type="button" className="btn btn-outline-secondary justify-content-start" disabled={loading} onClick={() => gradeReturn("GRADE_A_RESTOCK", "Like New Return")}>
+                      Like New: Put Back on Shelf
+                    </button>
+                    <button type="button" className="btn btn-outline-secondary justify-content-start" disabled={loading} onClick={() => gradeReturn("GRADE_B_REFURBISH", "Open Box Return")}>
+                      Open Box: Clean &amp; Sell in Outlet (-25%)
+                    </button>
+                    <button type="button" className="btn btn-outline-secondary justify-content-start" disabled={loading} onClick={() => gradeReturn("GRADE_C_DEFECT_CLAIM", "Factory Fault Return")}>
+                      Factory Fault: Claim Supplier Refund
+                    </button>
+                  </div>
+                ) : (
+                  <div className="alert alert-secondary small mb-0" role="note">
+                    Return grading requires Warehouse Staff or Manager role.
+                  </div>
+                )}
               </div>
               <div className="col-lg-7">
                 <h2 className="mb-1">Shelf Placement Tips</h2>

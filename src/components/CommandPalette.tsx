@@ -19,8 +19,13 @@ const PAGES = [
   { label: "Stock by Size & Reorders", href: "/inventory", group: "Pages" },
   { label: "Warehouse Picking & Returns", href: "/wms", group: "Pages" },
   { label: "Scenario Engine Builder", href: "/scenarios", group: "Pages" },
-  { label: "Usability Lab & Telemetry", href: "/usability-lab", group: "Pages" },
+  { label: "Verification Lab & Probes", href: "/usability-lab", group: "Pages" },
   { label: "Order Safety & Activity Log", href: "/governance", group: "Pages" },
+  { label: "Integrations & EDI Adapters", href: "/integrations", group: "Pages" },
+  { label: "Pricing & Plans", href: "/pricing", group: "Pages" },
+  { label: "Create Account (Sign Up)", href: "/signup", group: "Pages" },
+  { label: "Support & Incident Operations", href: "/support", group: "Pages" },
+  { label: "Terms of Use", href: "/terms", group: "Pages" },
   { label: "Results & 90s Video", href: "/case-studies", group: "Pages" },
 ];
 

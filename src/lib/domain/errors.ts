@@ -76,6 +76,47 @@ export function assertPositiveIntQuantity(
   return val;
 }
 
+export function assertNonZeroIntDelta(
+  val: unknown,
+  fieldName = "onHandDelta",
+  maxAbs = 100000,
+): number {
+  if (typeof val !== "number" || !Number.isFinite(val) || !Number.isInteger(val) || val === 0 || Math.abs(val) > maxAbs) {
+    throw new TradeProblemError(
+      "ST-1001",
+      422,
+      "INVALID_QUANTITY",
+      `Field "${fieldName}" must be a non-zero whole integer between -${maxAbs} and ${maxAbs} (received ${String(val)}).`,
+    );
+  }
+  return val;
+}
+
+export function assertPositiveDecimalString(
+  val: unknown,
+  fieldName: string,
+): string {
+  const raw = typeof val === "string" ? val.trim() : String(val ?? "").trim();
+  if (!/^\d+(?:\.\d{1,4})?$/.test(raw)) {
+    throw new TradeProblemError(
+      "ST-1003",
+      400,
+      "INVALID_MONETARY_AMOUNT",
+      `Field "${fieldName}" must be a positive decimal amount (received "${raw}").`,
+    );
+  }
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num <= 0) {
+    throw new TradeProblemError(
+      "ST-1003",
+      400,
+      "INVALID_MONETARY_AMOUNT",
+      `Field "${fieldName}" must be greater than zero (received "${raw}").`,
+    );
+  }
+  return num.toFixed(2);
+}
+
 export const ERROR_CATALOG = [
   { code: "ST-1001", status: 422, name: "INVALID_QUANTITY", meaning: "Ledger delta or order quantity violates integer bounds." },
   { code: "ST-1002", status: 422, name: "INSUFFICIENT_AVAILABLE_STOCK", meaning: "Reservation or allocation exceeds available SKU-size-color stock." },
@@ -90,4 +131,6 @@ export const ERROR_CATALOG = [
   { code: "ST-2002", status: 422, name: "CREDIT_LIMIT_EXCEEDED", meaning: "B2B quote breaches retailer credit limit or 60d+ overdue hold." },
   { code: "ST-2003", status: 422, name: "MARGIN_FLOOR_BREACH", meaning: "B2B pocket margin fell below hard floor without admin override." },
   { code: "ST-3001", status: 422, name: "FRAUD_BLOCK_HOLD", meaning: "B2C checkout held by deterministic chargeback/size-sweep risk shield." },
+  { code: "ST-4002", status: 422, name: "VALIDATION_FAILED", meaning: "Request payload failed schema or numeric bounds validation." },
+  { code: "ST-4008", status: 409, name: "DUPLICATE_ENTITY", meaning: "Duplicate SKU-size-color variant or container key already exists." },
 ] as const;

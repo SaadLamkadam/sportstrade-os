@@ -74,6 +74,7 @@ export interface LandedCostLineResult {
   freightAllocatedEur: string;
   insuranceEur: string;
   portThcAllocatedEur: string;
+  haulageAllocatedEur: string;
   cifMaltaEur: string;
   dutyRatePct: string;
   dutyEur: string;
@@ -87,6 +88,10 @@ export interface LandedCostResult {
   scenario: FxScenario;
   fxUsdToEur: string;
   totalFobEur: string;
+  totalFreightEur: string;
+  totalInsuranceEur: string;
+  totalPortThcEur: string;
+  totalHaulageEur: string;
   totalCifMaltaEur: string;
   totalDutyEur: string;
   totalImportVatEur: string;
@@ -113,6 +118,7 @@ export function calculateLandedCost(req: LandedCostRequest): LandedCostResult {
 
   const lineResults: LandedCostLineResult[] = [];
   const fobList: Money[] = [];
+  const insuranceList: Money[] = [];
   const cifList: Money[] = [];
   const dutyList: Money[] = [];
   const vatList: Money[] = [];
@@ -143,6 +149,7 @@ export function calculateLandedCost(req: LandedCostRequest): LandedCostResult {
     const unitLanded = landedExVat.divInt(line.quantity);
 
     fobList.push(fobEur);
+    insuranceList.push(insurance);
     cifList.push(cif);
     dutyList.push(duty);
     vatList.push(importVat);
@@ -156,6 +163,7 @@ export function calculateLandedCost(req: LandedCostRequest): LandedCostResult {
       freightAllocatedEur: freightAlloc.toFixed2(),
       insuranceEur: insurance.toFixed2(),
       portThcAllocatedEur: thcAlloc.toFixed2(),
+      haulageAllocatedEur: haulageAlloc.toFixed2(),
       cifMaltaEur: cif.toFixed2(),
       dutyRatePct: `${(Number(dutyRate) * 100).toFixed(2)}%`,
       dutyEur: duty.toFixed2(),
@@ -167,6 +175,7 @@ export function calculateLandedCost(req: LandedCostRequest): LandedCostResult {
   }
 
   const totalFob = sumMoney(fobList);
+  const totalInsurance = sumMoney(insuranceList);
   const totalCif = sumMoney(cifList);
   const totalDuty = sumMoney(dutyList);
   const totalVat = sumMoney(vatList);
@@ -175,12 +184,17 @@ export function calculateLandedCost(req: LandedCostRequest): LandedCostResult {
   const conservationCheck =
     sumMoney(freightShares).eq(freightTotal) &&
     sumMoney(thcShares).eq(thcTotal) &&
-    sumMoney(haulageShares).eq(haulageTotal);
+    sumMoney(haulageShares).eq(haulageTotal) &&
+    totalFob.add(freightTotal).add(totalInsurance).add(thcTotal).add(totalDuty).add(haulageTotal).eq(totalLanded);
 
   return {
     scenario: req.scenario,
     fxUsdToEur: fxRate,
     totalFobEur: totalFob.toFixed2(),
+    totalFreightEur: freightTotal.toFixed2(),
+    totalInsuranceEur: totalInsurance.toFixed2(),
+    totalPortThcEur: thcTotal.toFixed2(),
+    totalHaulageEur: haulageTotal.toFixed2(),
     totalCifMaltaEur: totalCif.toFixed2(),
     totalDutyEur: totalDuty.toFixed2(),
     totalImportVatEur: totalVat.toFixed2(),

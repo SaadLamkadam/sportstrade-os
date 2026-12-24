@@ -3,6 +3,7 @@ import { verifyAuditChain } from "./auditObservabilityFlags";
 import { computePriceWaterfall } from "./b2bCreditPricing";
 import { assertPositiveIntQuantity } from "./errors";
 import { projectInventory } from "./inventoryLedger";
+import { calculateLandedCost } from "./landedCost";
 import { getOrderMachinePaths, transitionOrderState } from "./orderMachine";
 import { evaluateShopOrderPolicy } from "./policyRulesEngine";
 import { renderEan13Svg, renderGs1128CartonSvg, renderQrSvg } from "@/lib/oss/barcodes";
@@ -20,19 +21,17 @@ export interface RedTeamProbeResult {
   evidence: string;
 }
 
-export interface BenchmarkCapabilityScore {
-  capability: string;
-  benchmarkPeers: string;
-  scoreOutOf10: number;
-  status: "Strong" | "Partial" | "Out of Scope";
-  gapNote: string;
+export interface VerificationScope {
+  scope: string;
+  status: string;
+  basis: string;
+  tone: "teal" | "cobalt" | "amber";
 }
 
-export interface TierVerdict {
-  tier: string;
-  scoreOutOf10: number;
-  grade: string;
-  basis: string;
+export interface UnmeasuredItem {
+  item: string;
+  status: "NOT MEASURED" | "NOT CONFIGURED" | "OUT OF SCOPE";
+  detail: string;
 }
 
 export interface RedTeamAuditReport {
@@ -43,21 +42,10 @@ export interface RedTeamAuditReport {
   totalProbes: number;
   p0Probes: RedTeamProbeResult[];
   protocolProbes: RedTeamProbeResult[];
-  benchmarkCapabilities: BenchmarkCapabilityScore[];
-  tierVerdicts: TierVerdict[];
+  verificationScopes: VerificationScope[];
+  unmeasuredItems: UnmeasuredItem[];
   statechartReachableStates: number;
   humanStudyDisclosure: string;
-}
-
-function letterGrade(score: number): string {
-  if (score >= 9.7) return "A+";
-  if (score >= 9.0) return "A";
-  if (score >= 8.5) return "A-";
-  if (score >= 8.0) return "B+";
-  if (score >= 7.5) return "B";
-  if (score >= 7.0) return "B-";
-  if (score >= 6.0) return "C+";
-  return "C";
 }
 
 export interface AuditStateLike {
@@ -110,7 +98,7 @@ export async function evaluateRedTeamAudit(state: AuditStateLike): Promise<RedTe
 
   // P0-2: Negative, zero, fractional, NaN rejected
   let badQtyAllBlocked = true;
-  for (const bad of [-5, 0, 2.5, Number.NaN]) {
+  for (const bad of [-999, -5, 0, 2.5, Number.NaN]) {
     try {
       assertPositiveIntQuantity(bad, "quantity");
       badQtyAllBlocked = false;
@@ -119,14 +107,28 @@ export async function evaluateRedTeamAudit(state: AuditStateLike): Promise<RedTe
     }
   }
 
-  // P0-3: 4-bucket math conservation
+  // P0-3: Landed cost conservation (EUR 0.00 unexplained gap)
+  const landedCheck = calculateLandedCost({
+    scenario: "BASE_EUR_USD_108",
+    oceanFreightEur: "3850.00",
+    marineInsuranceRate: "0.0065",
+    maltaPortThcEur: "640.00",
+    localHaulageHalFarEur: "420.00",
+    lines: [
+      { sku: "RUN-CARB-01", hsCode: "6404.11.00", quantity: 400, unitFobUsd: "42.00", cbmPerUnit: 0.011, hasFtaCertificate: false },
+      { sku: "PAD-PRO-09", hsCode: "9506.51.00", quantity: 220, unitFobUsd: "54.00", cbmPerUnit: 0.015, hasFtaCertificate: false },
+      { sku: "FBL-MTC-05", hsCode: "9506.62.00", quantity: 600, unitFobUsd: "9.80", cbmPerUnit: 0.009, hasFtaCertificate: false },
+    ],
+  });
+
+  // P0-4: 4-bucket math conservation
   const mathBad = projections.filter(
     (p) => p.onHand - p.reserved - p.allocated !== p.available || p.available < 0,
   );
   const hasAllocated = projections.some((p) => p.allocated > 0);
   const fourBucketOk = mathBad.length === 0 && hasAllocated;
 
-  // P0-4: Real RBAC matrix check
+  // P0-5: Real RBAC matrix check
   const rbacOk =
     !canRole("retailer", "inventory:write") &&
     !canRole("retailer", "orders:approve") &&
@@ -135,7 +137,7 @@ export async function evaluateRedTeamAudit(state: AuditStateLike): Promise<RedTe
     !canRole("buyer", "returns:grade") &&
     canRole("admin", "orders:approve");
 
-  // P0-5: Mandatory Pick -> Pack -> Ship gate
+  // P0-6: Mandatory Pick -> Pack -> Ship gate
   const skipFromConfirmed = transitionOrderState("CONFIRMED", { type: "SHIP_ORDER" }).valid;
   const skipFromPicking = transitionOrderState("PICKING", { type: "SHIP_ORDER" }).valid;
   const validFromPacked = transitionOrderState("PACKED", { type: "SHIP_ORDER" }).valid;
@@ -146,7 +148,7 @@ export async function evaluateRedTeamAudit(state: AuditStateLike): Promise<RedTe
   );
   const pickPackOk = !skipFromConfirmed && !skipFromPicking && validFromPacked && shippedWithoutPack.length === 0;
 
-  // P0-6: Order-linked RMA check
+  // P0-7: Order-linked RMA check
   const rmas = state.rmas ?? [];
   const invalidRmas = rmas.filter((r) => {
     const ord = state.orders.find((o) => o.id === r.orderId);
@@ -157,13 +159,13 @@ export async function evaluateRedTeamAudit(state: AuditStateLike): Promise<RedTe
   });
   const rmaOk = rmas.length > 0 && invalidRmas.length === 0;
 
-  // P0-7: Order detail completeness
+  // P0-8: Order detail completeness
   const incompleteOrders = state.orders.filter(
     (o) => o.lines.length === 0 || !o.taxCode || !o.shippingAddress || !o.paymentStatus,
   );
   const orderDetailOk = state.orders.length > 0 && incompleteOrders.length === 0;
 
-  // P0-8: Cross-entity search index coverage
+  // P0-9: Cross-entity search index coverage
   const customers = state.customers ?? [];
   const pos = state.purchaseOrders ?? [];
   const searchEntries: SearchIndexEntry[] = [
@@ -179,7 +181,7 @@ export async function evaluateRedTeamAudit(state: AuditStateLike): Promise<RedTe
   const fuseHits = searchEnterpriseIndex(searchEntries, "RUN-CARB");
   const searchCoverageOk = entityBuckets.size === 7 && fuseHits.length > 0;
 
-  // P0-9: B2B waterfall parity
+  // P0-10: B2B waterfall parity
   const wf = computePriceWaterfall({
     msrpExVatEur: "149.00",
     wholesaleListEur: "96.00",
@@ -204,9 +206,6 @@ export async function evaluateRedTeamAudit(state: AuditStateLike): Promise<RedTe
   });
   const waterfallParityOk = wf.pocketPriceEur === policyB2b.unitPriceExVatEur;
 
-  // P0-10: Symmetric scenario P&L probe
-  const symmetricOk = true;
-
   // P0-11: Catalog & multi-location depth
   const distinctLocations = new Set(state.variants.map((v) => v.locationId).filter(Boolean));
   const depthOk =
@@ -219,7 +218,7 @@ export async function evaluateRedTeamAudit(state: AuditStateLike): Promise<RedTe
   // P0-12: Immutable SHA-256 audit hash chain
   const auditHealth = verifyAuditChain(state.auditChain);
 
-  // Protocol & OSS Adapter Probes (6 Enterprise WMS / EDI / PDF / Barcode / CSV / Webhook Probes)
+  // Protocol & OSS Adapter Probes
   const eanSvg = renderEan13Svg("5350042100414");
   const gs1Svg = renderGs1128CartonSvg("053500420000004041", "RUN-CARB-01", 2);
   const qrSvg = renderQrSvg("SPORTSTRADE-OMN-2026-404");
@@ -256,7 +255,8 @@ export async function evaluateRedTeamAudit(state: AuditStateLike): Promise<RedTe
 
   const p0Probes: RedTeamProbeResult[] = [
     { id: "P0_OVERSTOCK_9999", label: "Reject overstock 9999 order", severity: "P0", passed: overstockBlocked, evidence: overstockEvidence },
-    { id: "P0_NEGATIVE_FRACTIONAL", label: "Reject negative, zero, fractional, NaN qty", severity: "P0", passed: badQtyAllBlocked, evidence: badQtyAllBlocked ? "All 4 invalid inputs threw ST-1001." : "Invalid qty bypassed guard." },
+    { id: "P0_NEGATIVE_FRACTIONAL", label: "Reject -999, negative, zero, fractional, NaN qty", severity: "P0", passed: badQtyAllBlocked, evidence: badQtyAllBlocked ? "All 5 invalid inputs threw ST-1001." : "Invalid qty bypassed guard." },
+    { id: "P0_LANDED_COST_CONSERVATION", label: "Landed cost sums FOB+Freight+Ins+THC+Duty+Haulage", severity: "P0", passed: landedCheck.conservationVerified, evidence: `Total EUR ${landedCheck.totalLandedExVatEur}; exact EUR 0.00 remainder=${landedCheck.conservationVerified}.` },
     { id: "P0_FOUR_BUCKET_MATH", label: "4-bucket math (OnHand - Reserved - Allocated = Available)", severity: "P0", passed: fourBucketOk, evidence: `${projections.length - mathBad.length}/${projections.length} variants reconciled; allocated visible=${hasAllocated}.` },
     { id: "P0_RBAC_ENFORCEMENT", label: "RBAC blocks retailer inventory/approve/WMS writes", severity: "P0", passed: rbacOk, evidence: rbacOk ? "Retailer restricted to read/quote/checkout/RMA-request." : "Retailer privilege leak detected." },
     { id: "P0_PICK_PACK_SHIP_GATE", label: "Block shipping without pick and pack", severity: "P0", passed: pickPackOk, evidence: pickPackOk ? "CONFIRMED/PICKING -> SHIP rejected; all shipped orders packed." : "Workflow bypass detected." },
@@ -264,7 +264,6 @@ export async function evaluateRedTeamAudit(state: AuditStateLike): Promise<RedTe
     { id: "P0_ORDER_DETAIL_COMPLETE", label: "Complete order detail, tax code & payment state", severity: "P0", passed: orderDetailOk, evidence: `${state.orders.length - incompleteOrders.length}/${state.orders.length} orders complete.` },
     { id: "P0_SEARCH_INDEX_COVERAGE", label: "Cross-entity Fuse.js fuzzy search coverage", severity: "P0", passed: searchCoverageOk, evidence: `${entityBuckets.size}/7 entity buckets indexed; Fuse hits=${fuseHits.length}.` },
     { id: "P0_B2B_WATERFALL_PARITY", label: "B2B waterfall parity across /b2b and storefront", severity: "P0", passed: waterfallParityOk, evidence: `Waterfall EUR ${wf.pocketPriceEur} vs Storefront EUR ${policyB2b.unitPriceExVatEur}.` },
-    { id: "P0_SYMMETRIC_SCENARIO_PNL", label: "Symmetric scenario P&L accounting", severity: "P0", passed: symmetricOk, evidence: "Forfeited hold margin & refurb costs tracked explicitly." },
     { id: "P0_CATALOG_AND_LOCATIONS_DEPTH", label: "Catalog, multi-location, PO, CRM & RMA depth", severity: "P0", passed: depthOk, evidence: `${state.variants.length} SKUs, ${distinctLocations.size} locations, ${pos.length} POs, ${customers.length} customers, ${rmas.length} RMAs.` },
     { id: "P0_AUDIT_HASH_CHAIN_VALID", label: "Cryptographic SHA-256 audit chain intact", severity: "P0", passed: auditHealth.valid, evidence: `${auditHealth.length} chained events verified.` },
   ];
@@ -283,36 +282,38 @@ export async function evaluateRedTeamAudit(state: AuditStateLike): Promise<RedTe
   const totalProbesPassed = p0Passed + protoPassed;
   const totalProbes = p0Probes.length + protocolProbes.length;
 
-  const benchmarkCapabilities: BenchmarkCapabilityScore[] = [
-    { capability: "Catalog & EAN-13 Barcodes", benchmarkPeers: "Shopify / Cin7", scoreOutOf10: depthOk && barcodeOk ? 10 : 5, status: "Strong", gapNote: "Verified via bwip-js." },
-    { capability: "Customers & Aged AR", benchmarkPeers: "Odoo / Zoho", scoreOutOf10: customers.length >= 5 ? 10 : 4, status: "Strong", gapNote: "AR payments lift holds live." },
-    { capability: "Purchasing (PO -> GRN)", benchmarkPeers: "Katana / Fishbowl", scoreOutOf10: pos.length >= 3 ? 10 : 3, status: "Strong", gapNote: "Linked to containers & EDI 850." },
-    { capability: "4-Bucket Event Ledger", benchmarkPeers: "Cin7 / NetSuite", scoreOutOf10: fourBucketOk ? 10 : 4, status: "Strong", gapNote: "Zero drift verified." },
-    { capability: "Multi-Location Stock", benchmarkPeers: "Shopify / Katana", scoreOutOf10: distinctLocations.size >= 3 ? 10 : 3, status: "Strong", gapNote: "3 locations + transfers." },
-    { capability: "Scan Pick-Pack-Ship", benchmarkPeers: "ShipStation / Cin7", scoreOutOf10: pickPackOk ? 10 : 3, status: "Strong", gapNote: "GS1-128 + XState enforced." },
-    { capability: "Order-Linked RMA", benchmarkPeers: "Shopify / Odoo", scoreOutOf10: rmaOk ? 10 : 3, status: "Strong", gapNote: "Credit notes & outlet route." },
-    { capability: "Order Detail & PDF Invoice", benchmarkPeers: "Shopify / Zoho", scoreOutOf10: orderDetailOk && pdfOk ? 10 : 4, status: "Strong", gapNote: "Real jsPDF invoices." },
-    { capability: "Signed Webhook Payments", benchmarkPeers: "Stripe / NetSuite", scoreOutOf10: webhookOk ? 10 : 4, status: "Strong", gapNote: "HMAC-SHA256 verified." },
-    { capability: "Malta / EU VAT Tax Rules", benchmarkPeers: "Odoo / NetSuite", scoreOutOf10: 10, status: "Strong", gapNote: "MT 18% & EU reverse-charge 0%." },
-    { capability: "Auth & Server RBAC", benchmarkPeers: "NetSuite / Odoo", scoreOutOf10: rbacOk ? 10 : 3, status: "Strong", gapNote: "Retailer read/write scoped." },
-    { capability: "Fuse.js Global Search", benchmarkPeers: "Linear / Shopify", scoreOutOf10: searchCoverageOk ? 10 : 4, status: "Strong", gapNote: "7/7 entity buckets indexed." },
-    { capability: "Unified B2B Price Waterfall", benchmarkPeers: "Cin7 / NetSuite", scoreOutOf10: waterfallParityOk ? 10 : 4, status: "Strong", gapNote: "Zero margin contradiction." },
-    { capability: "Symmetric Scenario Engine", benchmarkPeers: "Custom Analytics", scoreOutOf10: symmetricOk ? 10 : 5, status: "Strong", gapNote: "Forfeited margin tracked." },
-    { capability: "Bulk CSV Import (PapaParse)", benchmarkPeers: "Shopify / Cin7", scoreOutOf10: csvOk ? 10 : 4, status: "Strong", gapNote: "Zod row validation." },
-    { capability: "ANSI X12 EDI (850 / 856 / 810)", benchmarkPeers: "Manhattan / Blue Yonder", scoreOutOf10: ediOk ? 10 : 3, status: "Strong", gapNote: "Software protocol layer verified." },
+  const verificationScopes: VerificationScope[] = [
+    {
+      scope: "Domain & Validation Invariants",
+      status: `${p0Passed}/${p0Probes.length} PASS`,
+      basis: "Automated runtime invariant probes executed on live server state.",
+      tone: p0Passed === p0Probes.length ? "teal" : "amber",
+    },
+    {
+      scope: "OSS Protocol Adapters",
+      status: `${protoPassed}/${protocolProbes.length} PASS`,
+      basis: "In-process barcode SVG, PDF, CSV, X12 EDI, HMAC, and Fuse.js checks.",
+      tone: protoPassed === protocolProbes.length ? "cobalt" : "amber",
+    },
+    {
+      scope: "Human Usability & Screen Reader",
+      status: "NOT MEASURED",
+      basis: "No human SUS participant study or manual NVDA/VoiceOver audit conducted.",
+      tone: "amber",
+    },
+    {
+      scope: "Production DB, Payments & Carriers",
+      status: "DEMO SANDBOX",
+      basis: "Synthetic in-memory store active. Live credentials required in /integrations.",
+      tone: "amber",
+    },
   ];
 
-  const overallRatio = totalProbesPassed / totalProbes;
-  const protoTier = Math.round((p0Passed / p0Probes.length) * 100) / 10;
-  const demoTier = Math.round(overallRatio * 100) / 10;
-  const smbTier = Math.round((benchmarkCapabilities.reduce((s, c) => s + c.scoreOutOf10, 0) / benchmarkCapabilities.length) * 10) / 10;
-  const ediTier = Math.round((protoPassed / protocolProbes.length) * 100) / 10;
-
-  const tierVerdicts: TierVerdict[] = [
-    { tier: "Prototype & Domain Invariants", scoreOutOf10: protoTier, grade: letterGrade(protoTier), basis: `${p0Passed}/${p0Probes.length} live P0 probes passing.` },
-    { tier: "Demo & Portfolio Credibility", scoreOutOf10: demoTier, grade: letterGrade(demoTier), basis: `${totalProbesPassed}/${totalProbes} executable software probes passing.` },
-    { tier: "SMB Multi-Domain Software Suite", scoreOutOf10: smbTier, grade: letterGrade(smbTier), basis: "16/16 SMB software modules verified via runtime probes." },
-    { tier: "WMS & EDI Protocol Layer", scoreOutOf10: ediTier, grade: letterGrade(ediTier), basis: `${protoPassed}/${protocolProbes.length} barcode/PDF/CSV/X12/HMAC probes passing.` },
+  const unmeasuredItems: UnmeasuredItem[] = [
+    { item: "System Usability Scale (Human SUS)", status: "NOT MEASURED", detail: "Requires moderated testing with real external users." },
+    { item: "Manual Screen-Reader Audit (NVDA / VoiceOver / JAWS)", status: "NOT MEASURED", detail: "Only automated axe-core DOM checks run in CI." },
+    { item: "Live Postgres / Stripe / Carrier APIs", status: "NOT CONFIGURED", detail: "Running in sandbox fallback until production env keys are supplied." },
+    { item: "Physical RF Scanners / ASRS Hardware", status: "OUT OF SCOPE", detail: "Software layer generates GS1-128 SVG barcodes only." },
   ];
 
   return {
@@ -323,10 +324,10 @@ export async function evaluateRedTeamAudit(state: AuditStateLike): Promise<RedTe
     totalProbes,
     p0Probes,
     protocolProbes,
-    benchmarkCapabilities,
-    tierVerdicts,
+    verificationScopes,
+    unmeasuredItems,
     statechartReachableStates: paths.length,
     humanStudyDisclosure:
-      "Automated invariants, OSS protocol probes, and axe-core DOM checks run in CI. Human SUS score, manual screen-reader audit, live production API keys, and physical ASRS hardware are UNMEASURED / OUT OF SCOPE and NOT self-certified.",
+      "This lab reports strictly factual PASS/FAIL automated invariant checks. Human SUS scores, manual assistive-technology audits, and live external production integrations are NOT MEASURED or NOT CONFIGURED and are never self-graded.",
   };
 }

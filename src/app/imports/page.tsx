@@ -5,33 +5,32 @@ import { AlertTriangle, CheckCircle2, Coins, Plus, Ship } from "lucide-react";
 import { ErpShell } from "@/components/ErpShell";
 import { useTrade } from "@/components/TradeProvider";
 import { CrudModal, DataGridToolbar, exportRowsToCsv } from "@/components/CrudTableControls";
+import { canRole } from "@/lib/auth/rbac";
+import { calculateLandedCost, type LandedCostResult } from "@/lib/domain/landedCost";
 
-interface LandedLine {
-  sku: string;
-  hsCode: string;
-  quantity: number;
-  fobTotalEur: string;
-  freightAllocatedEur: string;
-  dutyRatePct: string;
-  dutyEur: string;
-  maltaImportVatEur: string;
-  unitLandedExVatEur: string;
-}
-
-const DEFAULT_LINES: LandedLine[] = [
-  { sku: "RUN-CARB-01", hsCode: "6404.11.00", quantity: 400, fobTotalEur: "15555.12", freightAllocatedEur: "1267.97", dutyRatePct: "16.90%", dutyEur: "2897.81", maltaImportVatEur: "3611.67", unitLandedExVatEur: "50.16" },
-  { sku: "PAD-PRO-09", hsCode: "9506.51.00", quantity: 220, fobTotalEur: "10999.69", freightAllocatedEur: "950.98", dutyRatePct: "4.70%", dutyEur: "577.79", maltaImportVatEur: "2294.75", unitLandedExVatEur: "57.95" },
-  { sku: "FBL-MTC-05", hsCode: "9506.62.00", quantity: 600, fobTotalEur: "5444.29", freightAllocatedEur: "1631.05", dutyRatePct: "2.70%", dutyEur: "199.78", maltaImportVatEur: "1366.85", unitLandedExVatEur: "12.66" },
-];
+const DEFAULT_COST_RESULT: LandedCostResult = calculateLandedCost({
+  scenario: "BASE_EUR_USD_108",
+  oceanFreightEur: "3850.00",
+  marineInsuranceRate: "0.0065",
+  maltaPortThcEur: "640.00",
+  localHaulageHalFarEur: "420.00",
+  lines: [
+    { sku: "RUN-CARB-01", hsCode: "6404.11.00", quantity: 400, unitFobUsd: "42.00", cbmPerUnit: 0.011, hasFtaCertificate: false },
+    { sku: "PAD-PRO-09", hsCode: "9506.51.00", quantity: 220, unitFobUsd: "54.00", cbmPerUnit: 0.015, hasFtaCertificate: false },
+    { sku: "FBL-MTC-05", hsCode: "9506.62.00", quantity: 600, unitFobUsd: "9.80", cbmPerUnit: 0.009, hasFtaCertificate: false },
+  ],
+});
 
 export default function ImportsPage() {
-  const { snap, loading, callApi } = useTrade();
+  const { snap, role, loading, callApi } = useTrade();
+  const canManageContainers = canRole(role, "containers:clear");
   const [fxScenario, setFxScenario] = useState<"BASE_EUR_USD_108" | "USD_SPIKE_100" | "EUR_STRONG_115">("BASE_EUR_USD_108");
   const [ftaOn, setFtaOn] = useState(false);
-  const [calcLines, setCalcLines] = useState<LandedLine[]>(DEFAULT_LINES);
-  const [calcTotal, setCalcTotal] = useState<string>("40816.32");
+  const [calcResult, setCalcResult] = useState<LandedCostResult>(DEFAULT_COST_RESULT);
+  const calcLines = calcResult.lines;
+  const calcTotal = calcResult.totalLandedExVatEur;
   const [note, setNote] = useState<string | null>(null);
-  const [noteWarn, setNoteWarn] = useState(false);
+  const [noteTone, setNoteTone] = useState<"success" | "warning" | "danger">("success");
   const [shipSearch, setShipSearch] = useState("");
   const [shipFilter, setShipFilter] = useState("ALL");
   const [supSearch, setSupSearch] = useState("");
@@ -67,11 +66,15 @@ export default function ImportsPage() {
       method: "POST",
       body: { scenario: fxScenario, hasFtaCertificate: ftaOn },
     });
-    const result = res.result as { totalLandedExVatEur?: string; lines?: LandedLine[] } | undefined;
-    if (result?.lines) setCalcLines(result.lines);
-    if (result?.totalLandedExVatEur) setCalcTotal(result.totalLandedExVatEur);
-    setNoteWarn(false);
-    setNote(`Updated! Total ship cost is EUR ${result?.totalLandedExVatEur ?? calcTotal} before Malta VAT.`);
+    const result = res.result as LandedCostResult | undefined;
+    if (!res.ok || !result) {
+      setNoteTone("danger");
+      setNote(String(res.detail ?? "Unable to calculate landed cost."));
+      return;
+    }
+    setCalcResult(result);
+    setNoteTone("success");
+    setNote(`Updated! Total ship cost is EUR ${result.totalLandedExVatEur} before Malta VAT (reconciled to EUR 0.00).`);
   };
 
   const tryRelease = async (containerNo: string, verifyMissingDocs: boolean) => {
@@ -80,10 +83,13 @@ export default function ImportsPage() {
       body: { containerNo, verifyMissingDocs },
     });
     if (res.code === "ST-2001") {
-      setNoteWarn(true);
+      setNoteTone("warning");
       setNote("Paused: Some papers are not signed yet. Click Complete Papers & Release when ready.");
+    } else if (!res.ok) {
+      setNoteTone(res.code === "ST-1013" ? "warning" : "danger");
+      setNote(String(res.detail ?? "Clearance blocked."));
     } else if (res.cleared) {
-      setNoteWarn(false);
+      setNoteTone("success");
       setNote(`Done! Container ${containerNo} passed customs and is cleared for Hal Far warehouse.`);
     }
   };
@@ -104,14 +110,14 @@ export default function ImportsPage() {
         },
       },
     });
-    if (res.code === "ST-1013") {
-      setNoteWarn(true);
-      setNote("Switch your viewing role to Manager or Import Buyer to change shipments.");
-    } else {
-      setNoteWarn(false);
-      setNote(`Saved container ${form.containerNo}.`);
-      setModalOpen(false);
+    if (!res.ok) {
+      setNoteTone(res.code === "ST-1013" ? "warning" : "danger");
+      setNote(String(res.detail ?? "Could not save container."));
+      return;
     }
+    setNoteTone("success");
+    setNote(`Saved container ${form.containerNo}.`);
+    setModalOpen(false);
   };
 
   const deleteShip = async (containerNo: string) => {
@@ -119,10 +125,13 @@ export default function ImportsPage() {
       method: "DELETE",
       body: { entity: "containers", data: { containerNo } },
     });
-    if (res.code !== "ST-1013") {
-      setNoteWarn(false);
-      setNote(`Removed container ${containerNo}.`);
+    if (!res.ok) {
+      setNoteTone(res.code === "ST-1013" ? "warning" : "danger");
+      setNote(String(res.detail ?? "Could not remove container."));
+      return;
     }
+    setNoteTone("success");
+    setNote(`Removed container ${containerNo}.`);
   };
 
   return (
@@ -136,30 +145,41 @@ export default function ImportsPage() {
             </p>
           </div>
           <div className="col-lg-6 d-flex flex-wrap gap-2 justify-content-lg-end">
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={loading}
-              onClick={() => {
-                setForm({ mode: "create", containerNo: "", vessel: "Med Feeder Solis", originPort: "PTLEI (Leixoes)", dwellHours: 16, verifyAllDocs: false });
-                setModalOpen(true);
-              }}
-            >
-              <Plus size={16} aria-hidden="true" />
-              <span>Add Container</span>
-            </button>
-            <button type="button" className="btn btn-outline-secondary" disabled={loading} onClick={() => tryRelease("MSCU8492014 [SYNTH]", false)}>
-              Check Missing Papers
-            </button>
-            <button type="button" className="btn btn-outline-secondary" disabled={loading} onClick={() => tryRelease("MSCU8492014 [SYNTH]", true)}>
-              Complete Papers &amp; Release
-            </button>
+            {canManageContainers ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={loading}
+                  onClick={() => {
+                    setForm({ mode: "create", containerNo: "", vessel: "Med Feeder Solis", originPort: "PTLEI (Leixoes)", dwellHours: 16, verifyAllDocs: false });
+                    setModalOpen(true);
+                  }}
+                >
+                  <Plus size={16} aria-hidden="true" />
+                  <span>Add Container</span>
+                </button>
+                <button type="button" className="btn btn-outline-secondary" disabled={loading} onClick={() => tryRelease("MSCU8492014 [SYNTH]", false)}>
+                  Check Missing Papers
+                </button>
+                <button type="button" className="btn btn-outline-secondary" disabled={loading} onClick={() => tryRelease("MSCU8492014 [SYNTH]", true)}>
+                  Complete Papers &amp; Release
+                </button>
+              </>
+            ) : (
+              <span className="st-status st-tone-neutral align-self-center">
+                Read-Only Shipments View ({role} role)
+              </span>
+            )}
           </div>
         </div>
       </section>
 
       {note && (
-        <div className={`alert ${noteWarn ? "alert-warning" : "alert-success"} mb-3`} role="status">
+        <div
+          className={`alert ${noteTone === "danger" ? "alert-danger" : noteTone === "warning" ? "alert-warning" : "alert-success"} mb-3`}
+          role="status"
+        >
           {note}
         </div>
       )}
@@ -270,7 +290,7 @@ export default function ImportsPage() {
                     <th scope="col">Delay Risk</th>
                     <th scope="col" className="text-end">Papers Signed</th>
                     <th scope="col">Status</th>
-                    <th scope="col" className="text-end">Actions</th>
+                    {canManageContainers && <th scope="col" className="text-end">Actions</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -290,30 +310,32 @@ export default function ImportsPage() {
                         </td>
                         <td className="num text-end">{verified} of {c.documents.length}</td>
                         <td>{c.customsCleared ? "Cleared" : "Waiting"}</td>
-                        <td className="text-end">
-                          <div className="d-inline-flex gap-2">
-                            <button
-                              type="button"
-                              className="btn btn-outline-secondary btn-sm-table"
-                              onClick={() => {
-                                setForm({
-                                  mode: "edit",
-                                  containerNo: c.containerNo,
-                                  vessel: c.vessel,
-                                  originPort: c.originPort,
-                                  dwellHours: 24,
-                                  verifyAllDocs: c.customsCleared,
-                                });
-                                setModalOpen(true);
-                              }}
-                            >
-                              Edit
-                            </button>
-                            <button type="button" className="btn btn-outline-secondary btn-sm-table" disabled={loading} onClick={() => deleteShip(c.containerNo)}>
-                              Delete
-                            </button>
-                          </div>
-                        </td>
+                        {canManageContainers && (
+                          <td className="text-end">
+                            <div className="d-inline-flex gap-2">
+                              <button
+                                type="button"
+                                className="btn btn-outline-secondary btn-sm-table"
+                                onClick={() => {
+                                  setForm({
+                                    mode: "edit",
+                                    containerNo: c.containerNo,
+                                    vessel: c.vessel,
+                                    originPort: c.originPort,
+                                    dwellHours: 24,
+                                    verifyAllDocs: c.customsCleared,
+                                  });
+                                  setModalOpen(true);
+                                }}
+                              >
+                                Edit
+                              </button>
+                              <button type="button" className="btn btn-outline-secondary btn-sm-table" disabled={loading} onClick={() => deleteShip(c.containerNo)}>
+                                Delete
+                              </button>
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     );
                   })}
@@ -349,17 +371,24 @@ export default function ImportsPage() {
                 </button>
               </div>
             </div>
-            <div className="table-responsive border rounded">
+            <div className="alert alert-info small mb-3" role="note">
+              <strong>Formula (ex VAT):</strong> Factory FOB (EUR {calcResult.totalFobEur}) + Ocean Freight (EUR {calcResult.totalFreightEur}) + Marine Insurance 0.65% (EUR {calcResult.totalInsuranceEur}) + Malta Port THC (EUR {calcResult.totalPortThcEur}) + Customs Duty (EUR {calcResult.totalDutyEur}) + Hal Far Haulage (EUR {calcResult.totalHaulageEur}) = <strong>EUR {calcResult.totalLandedExVatEur}</strong> (conservation check: {calcResult.conservationVerified ? "EXACT EUR 0.00 GAP" : "CHECK"}).
+            </div>
+            <div className="table-responsive border rounded" tabIndex={0}>
               <table className="table table-hover align-middle mb-0">
-                <caption className="visually-hidden">Cost breakdown for each product</caption>
+                <caption className="visually-hidden">Complete landed cost breakdown for each product</caption>
                 <thead>
                   <tr>
                     <th scope="col">Item Code</th>
                     <th scope="col" className="text-end">Qty</th>
-                    <th scope="col" className="text-end">Factory Cost</th>
-                    <th scope="col" className="text-end">Shipping</th>
-                    <th scope="col" className="text-end">Customs Tax</th>
-                    <th scope="col" className="text-end">Cost Per Unit</th>
+                    <th scope="col" className="text-end">Factory FOB</th>
+                    <th scope="col" className="text-end">Ocean Freight</th>
+                    <th scope="col" className="text-end">Insurance</th>
+                    <th scope="col" className="text-end">Port THC</th>
+                    <th scope="col" className="text-end">Customs Duty</th>
+                    <th scope="col" className="text-end">Hal Far Haulage</th>
+                    <th scope="col" className="text-end">Total Landed</th>
+                    <th scope="col" className="text-end">Unit Cost</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -369,11 +398,29 @@ export default function ImportsPage() {
                       <td className="num text-end">{l.quantity}</td>
                       <td className="num text-end">EUR {l.fobTotalEur}</td>
                       <td className="num text-end">EUR {l.freightAllocatedEur}</td>
+                      <td className="num text-end">EUR {l.insuranceEur}</td>
+                      <td className="num text-end">EUR {l.portThcAllocatedEur}</td>
                       <td className="num text-end">{l.dutyRatePct} (EUR {l.dutyEur})</td>
+                      <td className="num text-end">EUR {l.haulageAllocatedEur}</td>
+                      <td className="num text-end fw-semibold">EUR {l.totalLandedExVatEur}</td>
                       <td className="num text-end fw-bold">EUR {l.unitLandedExVatEur}</td>
                     </tr>
                   ))}
                 </tbody>
+                <tfoot className="table-light fw-bold">
+                  <tr>
+                    <th scope="row">Totals</th>
+                    <td className="num text-end">{calcLines.reduce((acc, l) => acc + l.quantity, 0)}</td>
+                    <td className="num text-end">EUR {calcResult.totalFobEur}</td>
+                    <td className="num text-end">EUR {calcResult.totalFreightEur}</td>
+                    <td className="num text-end">EUR {calcResult.totalInsuranceEur}</td>
+                    <td className="num text-end">EUR {calcResult.totalPortThcEur}</td>
+                    <td className="num text-end">EUR {calcResult.totalDutyEur}</td>
+                    <td className="num text-end">EUR {calcResult.totalHaulageEur}</td>
+                    <td className="num text-end">EUR {calcResult.totalLandedExVatEur}</td>
+                    <td className="num text-end">Exact</td>
+                  </tr>
+                </tfoot>
               </table>
             </div>
           </div>

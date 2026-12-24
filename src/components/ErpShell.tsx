@@ -42,7 +42,7 @@ const ROLE_LABELS: Record<Role, string> = {
 
 export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellProps) {
   const pathname = usePathname();
-  const { snap, role, setRole, theme, cycleTheme, statusMsg, receipt, undoLastAction } = useTrade();
+  const { snap, role, sessionInfo, setRole, signOut, theme, cycleTheme, statusMsg, receipt, undoLastAction } = useTrade();
   const [toastOpen, setToastOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [cmdkOpen, setCmdkOpen] = useState(false);
@@ -98,8 +98,10 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
       label: "Labs & Proof",
       items: [
         { href: "/scenarios", label: "Scenario Builder", icon: FlaskConical },
-        { href: "/usability-lab", label: "Usability Lab", icon: Gauge },
+        { href: "/usability-lab", label: "Verification Lab", icon: Gauge },
         { href: "/governance", label: "Order Safety & Log", icon: ShieldCheck },
+        { href: "/integrations", label: "Integrations & EDI", icon: Terminal },
+        { href: "/pricing", label: "Pricing & Plans", icon: ShoppingBag },
         { href: "/case-studies", label: "Results & Video", icon: PlayCircle },
       ],
     },
@@ -291,9 +293,24 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
                 Theme: {theme}
               </button>
 
-              <Link href="/login" className="btn btn-outline-secondary">
-                Sign In
-              </Link>
+              {sessionInfo?.authMode === "registered_account" ? (
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary"
+                  onClick={() => void signOut()}
+                >
+                  Sign Out ({sessionInfo.displayName})
+                </button>
+              ) : (
+                <>
+                  <Link href="/signup" className="btn btn-outline-secondary d-none d-md-inline-flex">
+                    Sign Up
+                  </Link>
+                  <Link href="/login" className="btn btn-outline-secondary">
+                    Sign In
+                  </Link>
+                </>
+              )}
             </div>
           </header>
 
@@ -309,7 +326,19 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
                   Valletta Athletic Imports Ltd. All names and numbers are synthetic.
                 </div>
               </div>
-              <div className="d-flex flex-wrap gap-2 small">
+              <div className="d-flex flex-wrap gap-3 small">
+                <Link href="/pricing" className="text-decoration-none">
+                  Pricing
+                </Link>
+                <Link href="/integrations" className="text-decoration-none">
+                  Integrations
+                </Link>
+                <Link href="/support" className="text-decoration-none">
+                  Support
+                </Link>
+                <Link href="/terms" className="text-decoration-none">
+                  Terms
+                </Link>
                 <a href="/api/v1/openapi.json" className="text-decoration-none">
                   API Spec
                 </a>

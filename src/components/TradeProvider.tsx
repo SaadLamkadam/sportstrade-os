@@ -180,10 +180,22 @@ export interface Snapshot {
   };
 }
 
+export interface SessionInfo {
+  sub: string;
+  email: string;
+  displayName: string;
+  organization: string;
+  role: Role;
+  authMode: "demo_persona" | "registered_account";
+}
+
 interface TradeContextValue {
   snap: Snapshot | null;
   role: Role;
+  sessionInfo: SessionInfo | null;
   setRole: (role: Role) => void;
+  refreshSession: () => Promise<void>;
+  signOut: () => Promise<void>;
   theme: ThemeMode;
   cycleTheme: () => void;
   loading: boolean;
@@ -193,9 +205,9 @@ interface TradeContextValue {
     label: string,
     url: string,
     opts?: { method?: "GET" | "POST" | "PATCH" | "DELETE"; body?: Record<string, unknown>; idempotencyKey?: string },
-  ) => Promise<Record<string, unknown>>;
+  ) => Promise<Record<string, unknown> & { ok: boolean; httpStatus: number }>;
   undoLastAction: () => Promise<void>;
-  refresh: () => Promise<void>;
+  refresh: (activeRole?: Role) => Promise<void>;
 }
 
 const TradeContext = createContext<TradeContextValue | null>(null);
@@ -203,24 +215,53 @@ const TradeContext = createContext<TradeContextValue | null>(null);
 export function TradeProvider({ children }: { children: ReactNode }) {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [role, setRoleState] = useState<Role>("admin");
+  const [sessionInfo, setSessionInfo] = useState<SessionInfo | null>(null);
   const [theme, setTheme] = useState<ThemeMode>("auto");
   const [loading, setLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState("Ready: Click any action to inspect live JSON or RFC 7807 response.");
   const [receipt, setReceipt] = useState("Click any action button to run against the live API and inspect the JSON receipt.");
 
-  const refresh = async () => {
-    const res = await fetch("/api/v1/state", { cache: "no-store" });
+  const refresh = async (activeRole?: Role) => {
+    const r = activeRole ?? role;
+    const res = await fetch("/api/v1/state", {
+      cache: "no-store",
+      headers: { "x-trade-role": r },
+    });
     if (res.ok) {
       setSnap(await res.json());
     }
   };
 
+  const refreshSession = async () => {
+    const res = await fetch("/api/v1/auth/session", { cache: "no-store" });
+    if (res.ok) {
+      const data = (await res.json()) as { authenticated?: boolean; session?: SessionInfo | null };
+      setSessionInfo(data.session ?? null);
+      if (data.session?.authMode === "registered_account") {
+        setRoleState(data.session.role);
+        await refresh(data.session.role);
+      }
+    }
+  };
+
+  const signOut = async () => {
+    await fetch("/api/v1/auth/session", { method: "DELETE" });
+    setSessionInfo(null);
+    setRoleState("admin");
+    if (typeof window !== "undefined") {
+      window.sessionStorage.setItem("sportstrade-role", "admin");
+    }
+    await refresh("admin");
+  };
+
   useEffect(() => {
     const saved = typeof window !== "undefined" ? window.sessionStorage.getItem("sportstrade-role") : null;
-    if (saved === "admin" || saved === "buyer" || saved === "retailer" || saved === "warehouse") {
-      setRoleState(saved);
-    }
-    void refresh();
+    const initialRole: Role =
+      saved === "admin" || saved === "buyer" || saved === "retailer" || saved === "warehouse" ? saved : "admin";
+    setRoleState(initialRole);
+    void refresh(initialRole);
+    void refreshSession();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -232,10 +273,18 @@ export function TradeProvider({ children }: { children: ReactNode }) {
   }, [theme]);
 
   const setRole = (next: Role) => {
+    if (sessionInfo?.authMode === "registered_account") {
+      return;
+    }
     setRoleState(next);
     if (typeof window !== "undefined") {
       window.sessionStorage.setItem("sportstrade-role", next);
     }
+    void fetch("/api/v1/auth/session", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "switch_demo_role", role: next }),
+    }).then(() => refresh(next));
   };
 
   const cycleTheme = () => {
@@ -266,7 +315,11 @@ export function TradeProvider({ children }: { children: ReactNode }) {
       void _omitted;
       setReceipt(JSON.stringify(display, null, 2));
       setStatusMsg(`${label} -> HTTP ${res.status} (role: ${role})`);
-      return display;
+      return {
+        ...display,
+        ok: res.ok && display.ok !== false,
+        httpStatus: res.status,
+      };
     } finally {
       setLoading(false);
     }
@@ -281,7 +334,22 @@ export function TradeProvider({ children }: { children: ReactNode }) {
 
   return (
     <TradeContext.Provider
-      value={{ snap, role, setRole, theme, cycleTheme, loading, statusMsg, receipt, callApi, undoLastAction, refresh }}
+      value={{
+        snap,
+        role,
+        sessionInfo,
+        setRole,
+        refreshSession,
+        signOut,
+        theme,
+        cycleTheme,
+        loading,
+        statusMsg,
+        receipt,
+        callApi,
+        undoLastAction,
+        refresh,
+      }}
     >
       {children}
     </TradeContext.Provider>

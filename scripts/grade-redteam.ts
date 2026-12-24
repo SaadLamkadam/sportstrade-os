@@ -21,36 +21,39 @@ async function main() {
   mkdirSync("public/content", { recursive: true });
   writeFileSync("public/content/redteam-grade.json", JSON.stringify({ audit, scenarioProbes: scenario.redTeamProbes }, null, 2));
 
-  const md = `# SportsTrade OS - Red Team Grading Report
+  const md = `# SportsTrade OS - Automated Invariant Verification Report
 
 > Generated deterministically by \`npm run grade:redteam\` on ${audit.generatedAtUtc}.
 
-## 4-Tier Software Benchmark Verdict (${audit.totalProbesPassed}/${audit.totalProbes} Probes PASS)
+## Verification Scope Summary (${audit.totalProbesPassed}/${audit.totalProbes} Automated Probes PASS)
 
-| Tier | Score | Grade | Basis |
-| :--- | :---: | :---: | :--- |
-${audit.tierVerdicts.map((t) => `| ${t.tier} | ${t.scoreOutOf10}/10 | ${t.grade} | ${t.basis} |`).join("\n")}
+| Scope | Status | Basis |
+| :--- | :---: | :--- |
+${audit.verificationScopes.map((t) => `| ${t.scope} | ${t.status} | ${t.basis} |`).join("\n")}
 
-## 12 Executable P0 Probes (${audit.p0Passed}/${audit.p0Total} PASS)
+## Domain & Validation Probes (${audit.p0Passed}/${audit.p0Total} PASS)
 
-| ID | Probe | Status | Evidence |
+| ID | Check | Status | Evidence |
 | :--- | :--- | :---: | :--- |
 ${audit.p0Probes.map((p) => `| ${p.id} | ${p.label} | ${p.passed ? "PASS" : "FAIL"} | ${p.evidence} |`).join("\n")}
 
-## 6 OSS Protocol Probes
+## OSS Protocol Probes
 
-| ID | Probe | Status | Evidence |
+| ID | Check | Status | Evidence |
 | :--- | :--- | :---: | :--- |
 ${audit.protocolProbes.map((p) => `| ${p.id} | ${p.label} | ${p.passed ? "PASS" : "FAIL"} | ${p.evidence} |`).join("\n")}
 
-## Disclosure
-${audit.humanStudyDisclosure}
+## Unmeasured & Out-of-Scope Disclosure
+
+| Item | Status | Note |
+| :--- | :---: | :--- |
+${audit.unmeasuredItems.map((u) => `| ${u.item} | ${u.status} | ${u.detail} |`).join("\n")}
 `;
 
   writeFileSync("REDTEAM_AUDIT_REPORT.md", md);
-  console.log(`Red-Team Audit: ${audit.totalProbesPassed}/${audit.totalProbes} probes passed (P0: ${audit.p0Passed}/${audit.p0Total})`);
-  for (const t of audit.tierVerdicts) {
-    console.log(` - ${t.tier}: ${t.scoreOutOf10}/10 (${t.grade})`);
+  console.log(`Automated Probes: ${audit.totalProbesPassed}/${audit.totalProbes} passed (Domain P0: ${audit.p0Passed}/${audit.p0Total})`);
+  for (const t of audit.verificationScopes) {
+    console.log(` - ${t.scope}: ${t.status}`);
   }
   if (audit.totalProbesPassed < audit.totalProbes) {
     for (const p of [...audit.p0Probes, ...audit.protocolProbes].filter((x) => !x.passed)) {

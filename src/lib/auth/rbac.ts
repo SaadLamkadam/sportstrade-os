@@ -84,12 +84,12 @@ const ROLE_PERMISSIONS: Record<TradeRole, Permission[]> = {
   ],
 };
 
-export function parseRoleHeader(headerVal: string | null): TradeRole {
-  const lower = (headerVal ?? "admin").trim().toLowerCase();
+export function parseRoleHeader(headerVal: string | null, fallback: TradeRole = "retailer"): TradeRole {
+  const lower = (headerVal ?? "").trim().toLowerCase();
   if (lower === "admin" || lower === "buyer" || lower === "retailer" || lower === "warehouse") {
     return lower;
   }
-  return "admin";
+  return fallback;
 }
 
 export function canRole(role: TradeRole, permission: Permission): boolean {

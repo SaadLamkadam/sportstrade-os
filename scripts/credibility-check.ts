@@ -119,19 +119,24 @@ function main() {
     detail: `${adrCount} ADRs present in docs/adr/`,
   });
 
-  // 7. No unverified SUS / fabricated 98/100 usability claims in src/
+  // 7. No unverified SUS / fabricated 98/100 / 10/10 / A+ self-grades in src/
   const fakeClaimHits: string[] = [];
   for (const f of files) {
     const rel = relative(root, f);
     if (!rel.startsWith("src/")) continue;
     const text = readFileSync(f, "utf8");
-    if (/\b(SUS\s*92|SUS92|Usability Score.*98\s*\/\s*100)\b/i.test(text)) fakeClaimHits.push(rel);
+    if (/\b(SUS\s*92|SUS92|Usability Score.*98\s*\/\s*100|10\/10)\b/i.test(text)) {
+      fakeClaimHits.push(rel);
+    }
+    if ((rel.includes("usability-lab") || rel.includes("usabilityEngine")) && /\bA\+\b/.test(text)) {
+      fakeClaimHits.push(rel);
+    }
   }
   checks.push({
     id: "NO_UNVERIFIED_UX_CLAIMS",
-    name: "Zero fabricated SUS or hardcoded 98/100 usability claims",
+    name: "Zero fabricated SUS, 10/10, A+, or 98/100 self-grades",
     passed: fakeClaimHits.length === 0,
-    detail: fakeClaimHits.length === 0 ? "Clean (live diagnostics only)" : `Found in: ${fakeClaimHits.join(", ")}`,
+    detail: fakeClaimHits.length === 0 ? "Clean (factual PASS/FAIL and NOT MEASURED only)" : `Found in: ${[...new Set(fakeClaimHits)].join(", ")}`,
   });
 
   // 8. No legacy unstyled bs-panel classes in src/app/

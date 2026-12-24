@@ -2,6 +2,7 @@ import {
   appendLedgerEvent,
   projectInventory,
   type LedgerEvent,
+  type TradeRole,
   type VariantKeyMeta,
 } from "@/lib/domain/inventoryLedger";
 import {
@@ -29,7 +30,13 @@ import {
   type FeatureFlag,
   type TraceSpan,
 } from "@/lib/domain/auditObservabilityFlags";
-import { nowUtc, assertPositiveIntQuantity } from "@/lib/domain/errors";
+import {
+  nowUtc,
+  assertNonZeroIntDelta,
+  assertPositiveDecimalString,
+  assertPositiveIntQuantity,
+  TradeProblemError,
+} from "@/lib/domain/errors";
 import { transitionOrderState, type OrderLifecycleEvent, type OrderLifecycleState } from "@/lib/domain/orderMachine";
 import { evaluateShopOrderPolicy, type ShopChannelType } from "@/lib/domain/policyRulesEngine";
 
@@ -925,9 +932,12 @@ export function getTradeState(): TradeState {
   return globalForTrade.__sportstradeState;
 }
 
-export function buildPublicSnapshot() {
+export function buildPublicSnapshot(viewerRole: TradeRole = "admin") {
   const s = getTradeState();
-  const projections = projectInventory(s.variants, s.ledgerEvents);
+  const isRetailer = viewerRole === "retailer";
+  const projections = projectInventory(s.variants, s.ledgerEvents).map((p) =>
+    isRetailer ? { ...p, unitLandedCostEur: "REDACTED" } : p,
+  );
   const applyCape = s.flags.find((f) => f.key === "cape_good_hope_eta_buffer")?.enabled ?? true;
   const containers = s.containers.map((c) => ({
     ...c,
@@ -965,12 +975,19 @@ export function buildPublicSnapshot() {
     suppliers: s.suppliers,
     containers,
     retailers: creditExposure,
-    quotes: s.quotes,
+    quotes: isRetailer ? s.quotes.map((q) => ({ ...q, pocketMarginPct: 0 })) : s.quotes,
     slotting,
     wavePreview,
     flags: s.flags,
-    shops: s.shops,
-    orders: s.orders,
+    shops: isRetailer ? s.shops.map((sh) => ({ ...sh, realizedMarginEur: 0 })) : s.shops,
+    orders: isRetailer
+      ? s.orders.map((o) => ({
+          ...o,
+          realizedMarginEur: "REDACTED",
+          pocketMarginPct: 0,
+          lines: o.lines.map((l) => ({ ...l, unitCostEur: "REDACTED" })),
+        }))
+      : s.orders,
     purchaseOrders: s.purchaseOrders,
     rmas: s.rmas,
     customers: s.customers,
@@ -983,6 +1000,23 @@ export function buildPublicSnapshot() {
     traceSpans: s.traceSpans.slice(-10).reverse(),
     metrics: s.metrics,
   };
+}
+
+function findVariantCaseInsensitive(
+  variants: VariantKeyMeta[],
+  sku: string,
+  size: string,
+  color: string,
+): VariantKeyMeta | undefined {
+  const s = sku.trim().toUpperCase();
+  const sz = size.trim().toUpperCase();
+  const c = color.trim().toLowerCase();
+  return variants.find(
+    (v) =>
+      v.sku.trim().toUpperCase() === s &&
+      v.size.trim().toUpperCase() === sz &&
+      v.color.trim().toLowerCase() === c,
+  );
 }
 
 export function upsertInventoryVariant(
@@ -1001,71 +1035,123 @@ export function upsertInventoryVariant(
     onHand?: number;
     onHandDelta?: number;
   },
+  mode: "create" | "edit" = "create",
 ) {
   const s = getTradeState();
   const sku = payload.sku.trim().toUpperCase();
   const size = payload.size.trim();
   const color = payload.color.trim();
-  const existing = s.variants.find((v) => v.sku === sku && v.size === size && v.color === color);
+  const title = payload.title.trim();
+  const warehouseBin = payload.warehouseBin.trim();
+
+  if (sku.length < 3 || !/^[A-Z0-9-]+$/.test(sku)) {
+    throw new TradeProblemError(
+      "ST-4002",
+      422,
+      "VALIDATION_FAILED",
+      `SKU "${sku}" must be at least 3 characters using letters, numbers, or hyphens.`,
+    );
+  }
+  if (size.length < 1 || color.length < 2 || warehouseBin.length < 3) {
+    throw new TradeProblemError(
+      "ST-4002",
+      422,
+      "VALIDATION_FAILED",
+      "Size, color (min 2 chars), and warehouse bin (min 3 chars) are required.",
+    );
+  }
+
+  const msrp = assertPositiveDecimalString(payload.msrpExVatEur, "msrpExVatEur");
+  const landed = payload.unitLandedCostEur
+    ? assertPositiveDecimalString(payload.unitLandedCostEur, "unitLandedCostEur")
+    : undefined;
+
+  const existing = findVariantCaseInsensitive(s.variants, sku, size, color);
   const ts = nowUtc();
 
-  if (existing) {
-    existing.title = payload.title.trim() || existing.title;
-    existing.category = payload.category.trim() || existing.category;
-    existing.warehouseBin = payload.warehouseBin.trim() || existing.warehouseBin;
-    existing.abcZone = payload.abcZone;
-    existing.msrpExVatEur = payload.msrpExVatEur || existing.msrpExVatEur;
-    if (payload.unitLandedCostEur) existing.unitLandedCostEur = payload.unitLandedCostEur;
-    if (payload.onHandDelta && payload.onHandDelta !== 0) {
-      appendLedgerEvent(s.variants, s.ledgerEvents, {
-        idempotencyKey: `cycle-${sku}-${size}-${color}-${Date.now()}`,
-        eventType: "CYCLE_COUNT_ADJUSTED",
-        sku,
-        size,
-        color,
-        warehouseBin: existing.warehouseBin,
-        quantityDelta: payload.onHandDelta,
-        reservedDelta: 0,
-        allocatedDelta: 0,
-        referenceId: "CRUD-EDIT",
-        actorRole: (actorRole === "buyer" || actorRole === "retailer" || actorRole === "warehouse" ? actorRole : "admin"),
-        occurredAtUtc: ts,
-      });
+  if (mode === "create") {
+    if (existing) {
+      throw new TradeProblemError(
+        "ST-4008",
+        409,
+        "DUPLICATE_VARIANT",
+        `Variant ${existing.sku} (${existing.size} / ${existing.color}) already exists. Use Edit to adjust stock.`,
+      );
     }
-    appendAuditEntry(s.auditChain, actorRole, "VARIANT_UPDATED", `${sku}-${size}`, { color, bin: existing.warehouseBin, delta: payload.onHandDelta ?? 0 }, ts);
-  } else {
+    if (title.length < 2) {
+      throw new TradeProblemError(
+        "ST-4002",
+        422,
+        "VALIDATION_FAILED",
+        "Product title must be at least 2 characters.",
+      );
+    }
+    const initialQty = assertPositiveIntQuantity(payload.onHand, "onHand", 50000);
     const newVar: VariantKeyMeta = {
       sku,
-      title: payload.title.trim(),
+      title,
       category: payload.category.trim() || "Footwear",
       hsCode: payload.hsCode?.trim() || "6404.11.00",
       size,
       color,
-      warehouseBin: payload.warehouseBin.trim() || "HF-A01-09",
+      warehouseBin,
       abcZone: payload.abcZone,
-      unitLandedCostEur: payload.unitLandedCostEur || "45.00",
-      msrpExVatEur: payload.msrpExVatEur || "119.00",
+      unitLandedCostEur: landed ?? "45.00",
+      msrpExVatEur: msrp,
     };
     s.variants.push(newVar);
-    const initialQty = Math.max(0, Number(payload.onHand ?? 0));
-    if (initialQty > 0) {
-      appendLedgerEvent(s.variants, s.ledgerEvents, {
-        idempotencyKey: `create-${sku}-${size}-${color}-${Date.now()}`,
-        eventType: "CONTAINER_RECEIVED",
-        sku,
-        size,
-        color,
-        warehouseBin: newVar.warehouseBin,
-        quantityDelta: initialQty,
-        reservedDelta: 0,
-        allocatedDelta: 0,
-        referenceId: "CRUD-CREATE",
-        actorRole: (actorRole === "buyer" || actorRole === "retailer" || actorRole === "warehouse" ? actorRole : "admin"),
-        occurredAtUtc: ts,
-      });
-    }
+    appendLedgerEvent(s.variants, s.ledgerEvents, {
+      idempotencyKey: `create-${sku}-${size}-${color}-${Date.now()}`,
+      eventType: "CONTAINER_RECEIVED",
+      sku,
+      size,
+      color,
+      warehouseBin: newVar.warehouseBin,
+      quantityDelta: initialQty,
+      reservedDelta: 0,
+      allocatedDelta: 0,
+      referenceId: "CRUD-CREATE",
+      actorRole: (actorRole === "buyer" || actorRole === "retailer" || actorRole === "warehouse" ? actorRole : "admin"),
+      occurredAtUtc: ts,
+    });
     appendAuditEntry(s.auditChain, actorRole, "VARIANT_CREATED", `${sku}-${size}`, { color, initialQty }, ts);
+    return;
   }
+
+  if (!existing) {
+    throw new TradeProblemError(
+      "ST-4004",
+      404,
+      "VARIANT_NOT_FOUND",
+      `Variant ${sku} (${size} / ${color}) was not found.`,
+    );
+  }
+
+  existing.title = title || existing.title;
+  existing.category = payload.category.trim() || existing.category;
+  existing.warehouseBin = warehouseBin || existing.warehouseBin;
+  existing.abcZone = payload.abcZone;
+  existing.msrpExVatEur = msrp;
+  if (landed) existing.unitLandedCostEur = landed;
+
+  if (payload.onHandDelta !== undefined && payload.onHandDelta !== 0) {
+    const delta = assertNonZeroIntDelta(payload.onHandDelta, "onHandDelta");
+    appendLedgerEvent(s.variants, s.ledgerEvents, {
+      idempotencyKey: `cycle-${existing.sku}-${existing.size}-${existing.color}-${Date.now()}`,
+      eventType: "CYCLE_COUNT_ADJUSTED",
+      sku: existing.sku,
+      size: existing.size,
+      color: existing.color,
+      warehouseBin: existing.warehouseBin,
+      quantityDelta: delta,
+      reservedDelta: 0,
+      allocatedDelta: 0,
+      referenceId: "CRUD-EDIT",
+      actorRole: (actorRole === "buyer" || actorRole === "retailer" || actorRole === "warehouse" ? actorRole : "admin"),
+      occurredAtUtc: ts,
+    });
+  }
+  appendAuditEntry(s.auditChain, actorRole, "VARIANT_UPDATED", `${existing.sku}-${existing.size}`, { color: existing.color, bin: existing.warehouseBin, delta: payload.onHandDelta ?? 0 }, ts);
 }
 
 export function deleteInventoryVariant(

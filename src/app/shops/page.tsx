@@ -6,6 +6,7 @@ import { ShoppingBag, Coins, CheckCircle2, Plus, Store } from "lucide-react";
 import { ErpShell } from "@/components/ErpShell";
 import { useTrade } from "@/components/TradeProvider";
 import { CrudModal, DataGridToolbar, exportRowsToCsv } from "@/components/CrudTableControls";
+import { canRole } from "@/lib/auth/rbac";
 
 type ChannelType = "B2C_WEB" | "CLUB_MICROSHOP" | "OUTLET_POS" | "B2B_PORTAL";
 
@@ -17,7 +18,9 @@ const CHANNEL_LABELS: Record<ChannelType, string> = {
 };
 
 export default function ShopsPage() {
-  const { snap, loading, callApi } = useTrade();
+  const { snap, role, loading, callApi } = useTrade();
+  const canManageShops = canRole(role, "shops:manage");
+  const isRetailer = role === "retailer";
   const [search, setSearch] = useState("");
   const [channelFilter, setChannelFilter] = useState("ALL");
   const [note, setNote] = useState<string | null>(null);
@@ -90,25 +93,27 @@ export default function ShopsPage() {
             </p>
           </div>
           <div className="col-lg-5 d-flex flex-wrap gap-2 justify-content-lg-end">
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={loading}
-              onClick={() => {
-                setForm({
-                  slug: "",
-                  name: "",
-                  channel: "CLUB_MICROSHOP",
-                  discountPct: 15,
-                  vatRatePct: 18,
-                  tagline: "Custom club storefront powered by SportsTrade OS.",
-                });
-                setModalOpen(true);
-              }}
-            >
-              <Plus size={16} aria-hidden="true" />
-              <span>Get Started: Create Shop</span>
-            </button>
+            {canManageShops && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={loading}
+                onClick={() => {
+                  setForm({
+                    slug: "",
+                    name: "",
+                    channel: "CLUB_MICROSHOP",
+                    discountPct: 15,
+                    vatRatePct: 18,
+                    tagline: "Custom club storefront powered by SportsTrade OS.",
+                  });
+                  setModalOpen(true);
+                }}
+              >
+                <Plus size={16} aria-hidden="true" />
+                <span>Get Started: Create Shop</span>
+              </button>
+            )}
             <Link href="/store/malta-athletics" className="btn btn-outline-secondary">
               Visit Flagship Store
             </Link>
@@ -147,8 +152,8 @@ export default function ShopsPage() {
           <div className="st-kpi-card shadow-sm">
             <div>
               <div className="small text-body-secondary mb-1">Realized Margin</div>
-              <div className="fs-3 fw-bold num">EUR {totalMargin.toLocaleString()}</div>
-              <div className="small text-body-secondary">Net of landed cost.</div>
+              <div className="fs-3 fw-bold num">{isRetailer ? "Restricted" : `EUR ${totalMargin.toLocaleString()}`}</div>
+              <div className="small text-body-secondary">{isRetailer ? "Internal role only." : "Net of landed cost."}</div>
             </div>
             <span className="st-kpi-icon st-tone-teal" aria-hidden="true"><CheckCircle2 size={20} /></span>
           </div>
@@ -231,12 +236,16 @@ export default function ShopsPage() {
                       <Link href={`/store/${sh.slug}`} className="btn btn-outline-secondary btn-sm-table">
                         Open Store
                       </Link>
-                      <button type="button" className="btn btn-outline-secondary btn-sm-table" disabled={loading} onClick={() => cloneOne(sh.slug)}>
-                        Clone
-                      </button>
-                      <button type="button" className="btn btn-outline-secondary btn-sm-table" disabled={loading} onClick={() => toggleActive(sh)}>
-                        {sh.active ? "Pause" : "Activate"}
-                      </button>
+                      {canManageShops && (
+                        <>
+                          <button type="button" className="btn btn-outline-secondary btn-sm-table" disabled={loading} onClick={() => cloneOne(sh.slug)}>
+                            Clone
+                          </button>
+                          <button type="button" className="btn btn-outline-secondary btn-sm-table" disabled={loading} onClick={() => toggleActive(sh)}>
+                            {sh.active ? "Pause" : "Activate"}
+                          </button>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>

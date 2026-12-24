@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Boxes, CheckCircle2, Layers, Plus, ShieldAlert } from "lucide-react";
 import { ErpShell } from "@/components/ErpShell";
 import { useTrade } from "@/components/TradeProvider";
+import { canRole } from "@/lib/auth/rbac";
 import {
   CrudModal,
   DataGridPagination,
@@ -68,7 +69,9 @@ const EMPTY_FORM: InventoryFormState = {
 };
 
 export default function InventoryPage() {
-  const { snap, loading, callApi } = useTrade();
+  const { snap, role, loading, callApi } = useTrade();
+  const canWriteInventory = canRole(role, "inventory:write");
+  const canOptimize = canRole(role, "replenishment:optimize");
   const [filter, setFilter] = useState("");
   const [catFilter, setCatFilter] = useState("ALL");
   const [zoneFilter, setZoneFilter] = useState("ALL");
@@ -78,6 +81,8 @@ export default function InventoryPage() {
   const [monthIdx, setMonthIdx] = useState(8);
   const [opt, setOpt] = useState<ReplenishResult>(DEFAULT_PLAN);
   const [note, setNote] = useState<string | null>(null);
+  const [noteTone, setNoteTone] = useState<"success" | "warning" | "danger">("success");
+  const [modalError, setModalError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState<InventoryFormState>(EMPTY_FORM);
 
@@ -99,11 +104,13 @@ export default function InventoryPage() {
   const totalAvailable = inventory.reduce((s, v) => s + v.available, 0);
 
   const openCreate = () => {
+    setModalError(null);
     setForm(EMPTY_FORM);
     setModalOpen(true);
   };
 
   const openEdit = (v: (typeof inventory)[number]) => {
+    setModalError(null);
     setForm({
       mode: "edit",
       sku: v.sku,
@@ -122,6 +129,23 @@ export default function InventoryPage() {
 
   const saveForm = async (e: React.FormEvent) => {
     e.preventDefault();
+    setModalError(null);
+    if (form.mode === "create") {
+      if (!Number.isInteger(form.onHand) || form.onHand <= 0 || form.onHand > 50000) {
+        const msg = `Initial stock quantity must be a positive whole number between 1 and 50,000 (received ${form.onHand}).`;
+        setModalError(msg);
+        setNoteTone("danger");
+        setNote(msg);
+        return;
+      }
+    } else if (!Number.isInteger(form.onHandDelta) || Math.abs(form.onHandDelta) > 100000) {
+      const msg = "Stock adjustment must be a whole integer between -100,000 and 100,000.";
+      setModalError(msg);
+      setNoteTone("danger");
+      setNote(msg);
+      return;
+    }
+
     const method = form.mode === "create" ? "POST" : "PATCH";
     const res = await callApi(
       form.mode === "create" ? "Add product size" : "Update product size",
@@ -145,16 +169,20 @@ export default function InventoryPage() {
         },
       },
     );
-    if (res.code === "ST-1013") {
-      setNote("Switch your viewing role to Manager or Warehouse Staff to edit stock.");
-    } else {
-      setNote(
-        form.mode === "create"
-          ? `Added ${form.sku.toUpperCase()} (${form.size}) to the Hal Far stock table.`
-          : `Updated ${form.sku} (${form.size}) in shelf ${form.warehouseBin}.`,
-      );
-      setModalOpen(false);
+    if (!res.ok) {
+      const errMsg = String(res.detail ?? `Request rejected (HTTP ${res.httpStatus}).`);
+      setModalError(errMsg);
+      setNoteTone(res.code === "ST-1013" ? "warning" : "danger");
+      setNote(errMsg);
+      return;
     }
+    setNoteTone("success");
+    setNote(
+      form.mode === "create"
+        ? `Added ${form.sku.toUpperCase()} (${form.size}) to the Hal Far stock table.`
+        : `Updated ${form.sku} (${form.size}) in shelf ${form.warehouseBin}.`,
+    );
+    setModalOpen(false);
   };
 
   const deleteRow = async (sku: string, size: string, color: string) => {
@@ -162,9 +190,11 @@ export default function InventoryPage() {
       method: "DELETE",
       body: { entity: "inventory", data: { sku, size, color } },
     });
-    if (res.code === "ST-1013") {
-      setNote("Switch your viewing role to Manager or Warehouse Staff to delete stock.");
+    if (!res.ok) {
+      setNoteTone(res.code === "ST-1013" ? "warning" : "danger");
+      setNote(String(res.detail ?? "Delete blocked by permissions."));
     } else {
+      setNoteTone("success");
       setNote(`Removed ${sku} (${size}, ${color}) from the stock table.`);
     }
   };
@@ -214,19 +244,30 @@ export default function InventoryPage() {
             </p>
           </div>
           <div className="col-lg-5 d-flex flex-wrap gap-2 justify-content-lg-end">
-            <button type="button" className="btn btn-primary" disabled={loading} onClick={openCreate}>
-              <Plus size={16} aria-hidden="true" />
-              <span>Add Product Size</span>
-            </button>
-            <button type="button" className="btn btn-outline-secondary" disabled={loading} onClick={reserveFive}>
-              Reserve 5 Pairs (EU 42)
-            </button>
+            {canWriteInventory ? (
+              <>
+                <button type="button" className="btn btn-primary" disabled={loading} onClick={openCreate}>
+                  <Plus size={16} aria-hidden="true" />
+                  <span>Add Product Size</span>
+                </button>
+                <button type="button" className="btn btn-outline-secondary" disabled={loading} onClick={reserveFive}>
+                  Reserve 5 Pairs (EU 42)
+                </button>
+              </>
+            ) : (
+              <span className="st-status st-tone-neutral align-self-center">
+                Read-Only Catalog View ({role} role)
+              </span>
+            )}
           </div>
         </div>
       </section>
 
       {note && (
-        <div className="alert alert-success mb-3" role="status">
+        <div
+          className={`alert ${noteTone === "danger" ? "alert-danger" : noteTone === "warning" ? "alert-warning" : "alert-success"} mb-3`}
+          role="status"
+        >
           {note}
         </div>
       )}
@@ -388,7 +429,7 @@ export default function InventoryPage() {
                     <th scope="col" className="text-end">Reserved</th>
                     <th scope="col" className="text-end">Allocated</th>
                     <th scope="col" className="text-end">Available</th>
-                    <th scope="col" className="text-end">Actions</th>
+                    {canWriteInventory && <th scope="col" className="text-end">Actions</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -409,30 +450,32 @@ export default function InventoryPage() {
                           {v.available} left
                         </span>
                       </td>
-                      <td className="text-end">
-                        <div className="d-inline-flex gap-2">
-                          <button
-                            type="button"
-                            className="btn btn-outline-secondary btn-sm-table"
-                            onClick={() => openEdit(v)}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-outline-secondary btn-sm-table"
-                            disabled={loading}
-                            onClick={() => deleteRow(v.sku, v.size, v.color)}
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </td>
+                      {canWriteInventory && (
+                        <td className="text-end">
+                          <div className="d-inline-flex gap-2">
+                            <button
+                              type="button"
+                              className="btn btn-outline-secondary btn-sm-table"
+                              onClick={() => openEdit(v)}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-outline-secondary btn-sm-table"
+                              disabled={loading}
+                              onClick={() => deleteRow(v.sku, v.size, v.color)}
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   ))}
                   {pagedRows.length === 0 && (
                     <tr>
-                      <td colSpan={9} className="text-center text-body-secondary py-4">
+                      <td colSpan={canWriteInventory ? 9 : 8} className="text-center text-body-secondary py-4">
                         No products match your search or filter.
                       </td>
                     </tr>
@@ -475,8 +518,8 @@ export default function InventoryPage() {
                     <option value={11}>December</option>
                   </select>
                 </div>
-                <button type="button" className="btn btn-outline-secondary" disabled={loading} onClick={runOptimize}>
-                  Update Reorder Plan
+                <button type="button" className="btn btn-outline-secondary" disabled={loading || !canOptimize} onClick={runOptimize}>
+                  {canOptimize ? "Update Reorder Plan" : "Reorder View Only"}
                 </button>
               </div>
               <div className="col-lg-8">
@@ -513,6 +556,11 @@ export default function InventoryPage() {
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={saveForm}>
+          {modalError && (
+            <div className="alert alert-danger py-2 small mb-3" role="alert">
+              {modalError}
+            </div>
+          )}
           <div className="row g-3">
             <div className="col-md-4">
               <label htmlFor="inv-sku" className="form-label small fw-semibold">SKU Code</label>
@@ -603,6 +651,10 @@ export default function InventoryPage() {
               <input
                 id="inv-qty"
                 type="number"
+                required
+                step={1}
+                min={form.mode === "create" ? 1 : -100000}
+                max={form.mode === "create" ? 50000 : 100000}
                 className="form-control"
                 value={form.mode === "create" ? form.onHand : form.onHandDelta}
                 onChange={(e) =>

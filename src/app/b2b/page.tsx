@@ -5,9 +5,13 @@ import { AlertTriangle, CheckCircle2, FileCheck, Plus, Store } from "lucide-reac
 import { ErpShell } from "@/components/ErpShell";
 import { useTrade } from "@/components/TradeProvider";
 import { CrudModal, DataGridToolbar, exportRowsToCsv } from "@/components/CrudTableControls";
+import { canRole } from "@/lib/auth/rbac";
 
 export default function B2BPage() {
   const { snap, role, loading, callApi } = useTrade();
+  const canQuote = canRole(role, "b2b:quote");
+  const canApproveOverride = canRole(role, "b2b:approve-override");
+  const isRetailer = role === "retailer";
   const [accountCode, setAccountCode] = useState("RET-MT-01");
   const [volDisc, setVolDisc] = useState("0.08");
   const [note, setNote] = useState<string | null>(null);
@@ -265,7 +269,7 @@ export default function B2BPage() {
                       </td>
                       <td className="num text-end">{q.quantity}</td>
                       <td className="num text-end">EUR {q.pocketPriceEur}</td>
-                      <td className="num text-end">{q.pocketMarginPct}%</td>
+                      <td className="num text-end">{isRetailer ? "Restricted" : `${q.pocketMarginPct}%`}</td>
                       <td>
                         <span className={`st-status ${q.status === "PENDING_APPROVAL" ? "st-tone-amber" : "st-tone-teal"}`}>
                           {q.status === "PENDING_APPROVAL" ? "Needs OK" : "Approved"}
@@ -273,24 +277,31 @@ export default function B2BPage() {
                       </td>
                       <td className="text-end">
                         <div className="d-inline-flex gap-2">
-                          {q.status === "PENDING_APPROVAL" && (
+                          {q.status === "PENDING_APPROVAL" && canApproveOverride && (
                             <button type="button" className="btn btn-outline-secondary btn-sm-table" disabled={loading} onClick={() => approveQuote(q.id)}>
                               Approve
                             </button>
                           )}
-                          <button
-                            type="button"
-                            className="btn btn-outline-secondary btn-sm-table"
-                            onClick={() => {
-                              setEditQuote({ id: q.id, quantity: q.quantity, pocketPriceEur: q.pocketPriceEur, pocketMarginPct: q.pocketMarginPct });
-                              setEditOpen(true);
-                            }}
-                          >
-                            Edit
-                          </button>
-                          <button type="button" className="btn btn-outline-secondary btn-sm-table" disabled={loading} onClick={() => deleteQuoteRow(q.id)}>
-                            Delete
-                          </button>
+                          {canApproveOverride && (
+                            <>
+                              <button
+                                type="button"
+                                className="btn btn-outline-secondary btn-sm-table"
+                                onClick={() => {
+                                  setEditQuote({ id: q.id, quantity: q.quantity, pocketPriceEur: q.pocketPriceEur, pocketMarginPct: q.pocketMarginPct });
+                                  setEditOpen(true);
+                                }}
+                              >
+                                Edit
+                              </button>
+                              <button type="button" className="btn btn-outline-secondary btn-sm-table" disabled={loading} onClick={() => deleteQuoteRow(q.id)}>
+                                Delete
+                              </button>
+                            </>
+                          )}
+                          {!canApproveOverride && (
+                            <span className="small text-body-secondary">{canQuote ? "View only" : "Locked"}</span>
+                          )}
                         </div>
                       </td>
                     </tr>

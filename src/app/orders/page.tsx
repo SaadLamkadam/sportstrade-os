@@ -6,6 +6,7 @@ import { AlertTriangle, CheckCircle2, ClipboardList, Truck } from "lucide-react"
 import { ErpShell } from "@/components/ErpShell";
 import { useTrade } from "@/components/TradeProvider";
 import { DataGridToolbar, exportRowsToCsv } from "@/components/CrudTableControls";
+import { canRole } from "@/lib/auth/rbac";
 
 function statusTone(status: string) {
   if (status === "INVOICED" || status === "SHIPPED") return "st-status st-tone-teal";
@@ -14,10 +15,15 @@ function statusTone(status: string) {
 }
 
 export default function OrdersPage() {
-  const { snap, loading, callApi } = useTrade();
+  const { snap, role, loading, callApi } = useTrade();
+  const canApprove = canRole(role, "orders:approve");
+  const canFulfill = canRole(role, "orders:fulfill");
+  const canInvoice = canRole(role, "orders:invoice");
+  const isRetailer = role === "retailer";
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [note, setNote] = useState<string | null>(null);
+  const [noteTone, setNoteTone] = useState<"success" | "danger">("success");
 
   const orders = snap?.orders ?? [];
   const filtered = orders.filter((o) => {
@@ -37,8 +43,10 @@ export default function OrdersPage() {
       body: { orderId, event },
     });
     if (res.ok) {
+      setNoteTone("success");
       setNote(`Order ${orderId} updated to ${String((res.order as { status?: string })?.status ?? "next state")}.`);
     } else {
+      setNoteTone("danger");
       setNote(String(res.detail ?? "Transition blocked by role or order state."));
     }
   };
@@ -62,7 +70,7 @@ export default function OrdersPage() {
       </section>
 
       {note && (
-        <div className="alert alert-success mb-3" role="status">
+        <div className={`alert ${noteTone === "danger" ? "alert-danger" : "alert-success"} mb-3`} role="status">
           {note}
         </div>
       )}
@@ -102,8 +110,8 @@ export default function OrdersPage() {
           <div className="st-kpi-card shadow-sm">
             <div>
               <div className="small text-body-secondary mb-1">Realized Margin</div>
-              <div className="fs-3 fw-bold num">EUR {totalMargin.toFixed(0)}</div>
-              <div className="small text-body-secondary">Net of landed cost.</div>
+              <div className="fs-3 fw-bold num">{isRetailer ? "Restricted" : `EUR ${totalMargin.toFixed(0)}`}</div>
+              <div className="small text-body-secondary">{isRetailer ? "Internal role only." : "Net of landed cost."}</div>
             </div>
             <span className="st-kpi-icon st-tone-teal" aria-hidden="true"><CheckCircle2 size={20} /></span>
           </div>
@@ -169,21 +177,21 @@ export default function OrdersPage() {
                     <div className="small text-body-secondary">{o.customerName}</div>
                   </td>
                   <td className="num text-end fw-semibold">EUR {o.totalIncVatEur}</td>
-                  <td className="num text-end">{o.pocketMarginPct}%</td>
+                  <td className="num text-end">{isRetailer ? "Restricted" : `${o.pocketMarginPct}%`}</td>
                   <td><span className={statusTone(o.status)}>{o.status.replaceAll("_", " ")}</span></td>
                   <td className="text-end">
                     <div className="d-inline-flex gap-2">
-                      {o.status === "HOLD_REVIEW" && (
+                      {o.status === "HOLD_REVIEW" && canApprove && (
                         <button type="button" className="btn btn-outline-secondary btn-sm-table" disabled={loading} onClick={() => runTransition(o.id, "APPROVE_ORDER", "Approve")}>
                           Approve
                         </button>
                       )}
-                      {(o.status === "CONFIRMED" || o.status === "PICKING") && (
+                      {(o.status === "CONFIRMED" || o.status === "PICKING") && canFulfill && (
                         <button type="button" className="btn btn-outline-secondary btn-sm-table" disabled={loading} onClick={() => runTransition(o.id, "SHIP_WAVE", "Ship")}>
                           Ship
                         </button>
                       )}
-                      {o.status === "SHIPPED" && (
+                      {o.status === "SHIPPED" && canInvoice && (
                         <button type="button" className="btn btn-outline-secondary btn-sm-table" disabled={loading} onClick={() => runTransition(o.id, "ISSUE_INVOICE", "Invoice")}>
                           Invoice
                         </button>
