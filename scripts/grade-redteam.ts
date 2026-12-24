@@ -25,7 +25,7 @@ async function main() {
 
 > Generated deterministically by \`npm run grade:redteam\` on ${audit.generatedAtUtc}.
 
-## 4-Tier Honest Verdict
+## 4-Tier Software Benchmark Verdict (${audit.totalProbesPassed}/${audit.totalProbes} Probes PASS)
 
 | Tier | Score | Grade | Basis |
 | :--- | :---: | :---: | :--- |
@@ -37,17 +37,23 @@ ${audit.tierVerdicts.map((t) => `| ${t.tier} | ${t.scoreOutOf10}/10 | ${t.grade}
 | :--- | :--- | :---: | :--- |
 ${audit.p0Probes.map((p) => `| ${p.id} | ${p.label} | ${p.passed ? "PASS" : "FAIL"} | ${p.evidence} |`).join("\n")}
 
+## 6 OSS Protocol Probes
+
+| ID | Probe | Status | Evidence |
+| :--- | :--- | :---: | :--- |
+${audit.protocolProbes.map((p) => `| ${p.id} | ${p.label} | ${p.passed ? "PASS" : "FAIL"} | ${p.evidence} |`).join("\n")}
+
 ## Disclosure
 ${audit.humanStudyDisclosure}
 `;
 
   writeFileSync("REDTEAM_AUDIT_REPORT.md", md);
-  console.log(`Red-Team Audit: ${audit.p0Passed}/${audit.p0Total} P0 probes passed`);
+  console.log(`Red-Team Audit: ${audit.totalProbesPassed}/${audit.totalProbes} probes passed (P0: ${audit.p0Passed}/${audit.p0Total})`);
   for (const t of audit.tierVerdicts) {
     console.log(` - ${t.tier}: ${t.scoreOutOf10}/10 (${t.grade})`);
   }
-  if (audit.p0Passed < audit.p0Total) {
-    for (const p of audit.p0Probes.filter((x) => !x.passed)) {
+  if (audit.totalProbesPassed < audit.totalProbes) {
+    for (const p of [...audit.p0Probes, ...audit.protocolProbes].filter((x) => !x.passed)) {
       console.log(` [FAIL] ${p.id}: ${p.evidence}`);
     }
     process.exit(1);

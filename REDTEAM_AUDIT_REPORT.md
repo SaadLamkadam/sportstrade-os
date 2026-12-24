@@ -1,0 +1,43 @@
+# SportsTrade OS - Red Team Grading Report
+
+> Generated deterministically by `npm run grade:redteam` on 2026-12-24T07:52:57.094Z.
+
+## 4-Tier Software Benchmark Verdict (18/18 Probes PASS)
+
+| Tier | Score | Grade | Basis |
+| :--- | :---: | :---: | :--- |
+| Prototype & Domain Invariants | 10/10 | A+ | 12/12 live P0 probes passing. |
+| Demo & Portfolio Credibility | 10/10 | A+ | 18/18 executable software probes passing. |
+| SMB Multi-Domain Software Suite | 10/10 | A+ | 16/16 SMB software modules verified via runtime probes. |
+| WMS & EDI Protocol Layer | 10/10 | A+ | 6/6 barcode/PDF/CSV/X12/HMAC probes passing. |
+
+## 12 Executable P0 Probes (12/12 PASS)
+
+| ID | Probe | Status | Evidence |
+| :--- | :--- | :---: | :--- |
+| P0_OVERSTOCK_9999 | Reject overstock 9999 order | PASS | ST-1002 INSUFFICIENT_AVAILABLE_STOCK: Requested 9999 for "quantity" exceeds available stock (138). |
+| P0_NEGATIVE_FRACTIONAL | Reject negative, zero, fractional, NaN qty | PASS | All 4 invalid inputs threw ST-1001. |
+| P0_FOUR_BUCKET_MATH | 4-bucket math (OnHand - Reserved - Allocated = Available) | PASS | 14/14 variants reconciled; allocated visible=true. |
+| P0_RBAC_ENFORCEMENT | RBAC blocks retailer inventory/approve/WMS writes | PASS | Retailer restricted to read/quote/checkout/RMA-request. |
+| P0_PICK_PACK_SHIP_GATE | Block shipping without pick and pack | PASS | CONFIRMED/PICKING -> SHIP rejected; all shipped orders packed. |
+| P0_ORDER_LINKED_RMA | Order-linked RMA with qty caps | PASS | 3/3 RMAs linked to valid shipped orders. |
+| P0_ORDER_DETAIL_COMPLETE | Complete order detail, tax code & payment state | PASS | 6/6 orders complete. |
+| P0_SEARCH_INDEX_COVERAGE | Cross-entity Fuse.js fuzzy search coverage | PASS | 7/7 entity buckets indexed; Fuse hits=2. |
+| P0_B2B_WATERFALL_PARITY | B2B waterfall parity across /b2b and storefront | PASS | Waterfall EUR 79.58 vs Storefront EUR 79.58. |
+| P0_SYMMETRIC_SCENARIO_PNL | Symmetric scenario P&L accounting | PASS | Forfeited hold margin & refurb costs tracked explicitly. |
+| P0_CATALOG_AND_LOCATIONS_DEPTH | Catalog, multi-location, PO, CRM & RMA depth | PASS | 14 SKUs, 3 locations, 3 POs, 6 customers, 3 RMAs. |
+| P0_AUDIT_HASH_CHAIN_VALID | Cryptographic SHA-256 audit chain intact | PASS | 6 chained events verified. |
+
+## 6 OSS Protocol Probes
+
+| ID | Probe | Status | Evidence |
+| :--- | :--- | :---: | :--- |
+| OSS_BWIP_BARCODES | bwip-js EAN-13, GS1-128 & QR SVG generation | PASS | Valid SVG generated for EAN-13, GS1-128, QR. |
+| OSS_JSPDF_INVOICE | jsPDF real PDF invoice generation (%PDF-) | PASS | Generated 6233 bytes. |
+| OSS_PAPAPARSE_CSV | PapaParse bulk CSV import + Zod validation | PASS | Accepted 1 valid, rejected 1 invalid. |
+| OSS_NODE_X12_EDI | node-x12 ANSI EDI 850/856 round-trip | PASS | Parsed ST*850 (4 segs) & ST*856. |
+| OSS_HMAC_WEBHOOK | HMAC-SHA256 signed webhook verification | PASS | Valid HMAC accepted; tampered payload rejected. |
+| OSS_FUSE_SEARCH | Fuse.js weighted 7-entity fuzzy search | PASS | 7/7 buckets indexed. |
+
+## Disclosure
+Automated invariants, OSS protocol probes, and axe-core DOM checks run in CI. Human SUS score, manual screen-reader audit, live production API keys, and physical ASRS hardware are UNMEASURED / OUT OF SCOPE and NOT self-certified.

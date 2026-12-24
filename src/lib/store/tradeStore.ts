@@ -63,6 +63,19 @@ export interface OmnichannelOrder {
   shopName: string;
   channel: ShopChannelType;
   customerName: string;
+  customerCode?: string;
+  taxCode?: string;
+  shippingAddress?: string;
+  paymentStatus?: "UNPAID" | "PAID";
+  pickedLineKeys?: string[];
+  packedBoxCount?: number | null;
+  packedWeightKg?: number | null;
+  carrier?: string | null;
+  trackingNo?: string | null;
+  sscc18?: string | null;
+  packedAtUtc?: string | null;
+  shippedAtUtc?: string | null;
+  paidAtUtc?: string | null;
   status: OrderLifecycleState;
   lines: OmnichannelOrderLine[];
   totalUnits: number;
@@ -74,6 +87,49 @@ export interface OmnichannelOrder {
   firedRules: string[];
   invoiceNo: string | null;
   createdAtUtc: string;
+}
+
+export interface PurchaseOrderLine {
+  sku: string;
+  size: string;
+  color: string;
+  quantity: number;
+  unitFobEur: string;
+}
+
+export interface PurchaseOrder {
+  id: string;
+  supplierCode: string;
+  containerNo: string | null;
+  dockDoor: string;
+  status: "ISSUED" | "IN_TRANSIT" | "RECEIVED";
+  lines: PurchaseOrderLine[];
+  totalFobEur: string;
+  createdAtUtc: string;
+}
+
+export interface RmaRecord {
+  id: string;
+  orderId: string;
+  sku: string;
+  size: string;
+  color: string;
+  quantity: number;
+  reason: string;
+  status: "REQUESTED" | "RECEIVED" | "GRADED_CLOSED";
+  grade?: "GRADE_A_RESTOCK" | "GRADE_B_REFURBISH" | "GRADE_C_DEFECT_CLAIM";
+  creditNoteNo?: string | null;
+  createdAtUtc: string;
+}
+
+export interface CustomerAccount {
+  accountCode: string;
+  name: string;
+  segment: "B2B" | "CLUB" | "B2C";
+  country: string;
+  vatId: string;
+  taxCode: "MT_VAT_18" | "EU_REVERSE_0";
+  paymentTerms: "IMMEDIATE" | "NET_30" | "NET_60";
 }
 
 export interface B2BQuoteRecord {
@@ -104,6 +160,9 @@ export interface TradeState {
   flags: FeatureFlag[];
   shops: ShopChannel[];
   orders: OmnichannelOrder[];
+  purchaseOrders: PurchaseOrder[];
+  rmas: RmaRecord[];
+  customers: CustomerAccount[];
   auditChain: AuditEntry[];
   traceSpans: TraceSpan[];
   metrics: {
@@ -131,6 +190,12 @@ function buildSeedState(): TradeState {
       abcZone: "A",
       unitLandedCostEur: "58.40",
       msrpExVatEur: "149.00",
+      locationId: "LOC-HAL-FAR",
+      ean13: "5350042100414",
+      wholesaleListEur: "96.00",
+      supplierCode: "SUP-CN-01",
+      reorderPoint: 90,
+      moq: 40,
     },
     {
       sku: "RUN-CARB-01",
@@ -191,7 +256,21 @@ function buildSeedState(): TradeState {
       abcZone: "B",
       unitLandedCostEur: "11.80",
       msrpExVatEur: "39.00",
+      locationId: "LOC-HAL-FAR",
+      ean13: "5350042100469",
+      wholesaleListEur: "25.10",
+      supplierCode: "SUP-PK-04",
+      reorderPoint: 150,
+      moq: 100,
     },
+    { sku: "RUN-CARB-01", title: "Velocity Carbon Road Shoe", category: "Footwear", hsCode: "6404.11.00", size: "EU 40", color: "Harbor Teal", warehouseBin: "HF-A01-00", abcZone: "B", unitLandedCostEur: "58.40", msrpExVatEur: "149.00", locationId: "LOC-HAL-FAR", ean13: "5350042100407", wholesaleListEur: "96.00", supplierCode: "SUP-CN-01", reorderPoint: 60, moq: 40 },
+    { sku: "RUN-CARB-01", title: "Velocity Carbon Road Shoe", category: "Footwear", hsCode: "6404.11.00", size: "EU 44", color: "Harbor Teal", warehouseBin: "HF-A01-04", abcZone: "B", unitLandedCostEur: "58.40", msrpExVatEur: "149.00", locationId: "LOC-HAL-FAR", ean13: "5350042100445", wholesaleListEur: "96.00", supplierCode: "SUP-CN-01", reorderPoint: 60, moq: 40 },
+    { sku: "RUN-TRAIL-02", title: "Dingli Cliff Trail Shoe", category: "Footwear", hsCode: "6404.11.00", size: "EU 42", color: "Slate", warehouseBin: "SL-R01-02", abcZone: "A", unitLandedCostEur: "52.00", msrpExVatEur: "139.00", locationId: "LOC-SLIEMA-RET", ean13: "5350042100513", wholesaleListEur: "89.50", supplierCode: "SUP-CN-01", reorderPoint: 40, moq: 30 },
+    { sku: "PAD-CTRL-11", title: "Valletta Control Padel Racket", category: "Padel", hsCode: "9506.51.00", size: "OS", color: "Cobalt", warehouseBin: "SL-R02-01", abcZone: "A", unitLandedCostEur: "54.00", msrpExVatEur: "159.00", locationId: "LOC-SLIEMA-RET", ean13: "5350042100520", wholesaleListEur: "102.00", supplierCode: "SUP-VN-03", reorderPoint: 30, moq: 20 },
+    { sku: "TRI-WET-04", title: "Open-Water Triathlon Wetsuit", category: "Triathlon", hsCode: "6112.41.00", size: "L", color: "Deep Sea", warehouseBin: "HF-C05-02", abcZone: "C", unitLandedCostEur: "72.00", msrpExVatEur: "215.00", locationId: "LOC-HAL-FAR", ean13: "5350042100537", wholesaleListEur: "138.50", supplierCode: "SUP-PT-02", reorderPoint: 20, moq: 15 },
+    { sku: "APP-COMP-07", title: "Mediterranean Compression Jersey", category: "Apparel", hsCode: "6110.30.00", size: "M", color: "Navy", warehouseBin: "SL-R03-04", abcZone: "B", unitLandedCostEur: "14.50", msrpExVatEur: "49.00", locationId: "LOC-SLIEMA-RET", ean13: "5350042100544", wholesaleListEur: "31.50", supplierCode: "SUP-PT-02", reorderPoint: 60, moq: 50 },
+    { sku: "SWM-GOG-03", title: "Harbor Anti-Fog Swim Goggles", category: "Triathlon", hsCode: "9004.90.00", size: "OS", color: "Clear", warehouseBin: "HF-B04-01", abcZone: "B", unitLandedCostEur: "6.20", msrpExVatEur: "24.00", locationId: "LOC-HAL-FAR", ean13: "5350042100551", wholesaleListEur: "15.40", supplierCode: "SUP-PT-02", reorderPoint: 80, moq: 50 },
+    { sku: "RUN-CARB-OUT", title: "Velocity Carbon (Refurb Grade B)", category: "Footwear", hsCode: "6404.11.00", size: "EU 41", color: "Harbor Teal", warehouseBin: "QA-O01-01", abcZone: "C", unitLandedCostEur: "58.40", msrpExVatEur: "111.75", locationId: "LOC-OUTLET-QA", ean13: "5350042100568", wholesaleListEur: "78.00", supplierCode: "SUP-CN-01", reorderPoint: 5, moq: 1 },
   ];
 
   const ledgerEvents: LedgerEvent[] = [];
@@ -202,6 +281,14 @@ function buildSeedState(): TradeState {
     ["PAD-PRO-09", "OS", "Petrol Slate", "HF-A02-03", 150, 20, 15],
     ["TRI-WET-04", "M", "Deep Sea", "HF-C05-01", 65, 10, 6],
     ["FBL-MTC-05", "Size 5", "White/Amber", "HF-B03-02", 420, 60, 40],
+    ["RUN-CARB-01", "EU 40", "Harbor Teal", "HF-A01-00", 85, 5, 4],
+    ["RUN-CARB-01", "EU 44", "Harbor Teal", "HF-A01-04", 90, 6, 4],
+    ["RUN-TRAIL-02", "EU 42", "Slate", "SL-R01-02", 52, 4, 2],
+    ["PAD-CTRL-11", "OS", "Cobalt", "SL-R02-01", 40, 3, 2],
+    ["TRI-WET-04", "L", "Deep Sea", "HF-C05-02", 34, 2, 1],
+    ["APP-COMP-07", "M", "Navy", "SL-R03-04", 140, 10, 6],
+    ["SWM-GOG-03", "OS", "Clear", "HF-B04-01", 210, 12, 8],
+    ["RUN-CARB-OUT", "EU 41", "Harbor Teal", "QA-O01-01", 14, 0, 0],
   ];
   for (const [sku, size, color, bin, onHand, reserved, allocated] of initStock) {
     appendLedgerEvent(variants, ledgerEvents, {
@@ -559,6 +646,11 @@ function buildSeedState(): TradeState {
       shopName: "Malta Athletics Flagship",
       channel: "B2C_WEB",
       customerName: "Sliema Runner Club",
+      customerCode: "CLB-MT-05",
+      taxCode: "MT_VAT_18",
+      shippingAddress: "14 Tower Road, Sliema SLM 1600, Malta",
+      paymentStatus: "UNPAID",
+      pickedLineKeys: [],
       status: "CONFIRMED",
       lines: [{ sku: "RUN-CARB-01", size: "EU 42", color: "Harbor Teal", quantity: 2, unitPriceEur: "149.00", unitCostEur: "58.40" }],
       totalUnits: 2,
@@ -577,6 +669,11 @@ function buildSeedState(): TradeState {
       shopName: "Valletta FC Club Shop",
       channel: "CLUB_MICROSHOP",
       customerName: "Valletta U19 Squad",
+      customerCode: "CLB-MT-05",
+      taxCode: "MT_VAT_18",
+      shippingAddress: "48 Republic Street, Valletta VLT 1112, Malta",
+      paymentStatus: "UNPAID",
+      pickedLineKeys: [],
       status: "PICKING",
       lines: [{ sku: "FBL-MTC-05", size: "Size 5", color: "White/Amber", quantity: 10, unitPriceEur: "33.15", unitCostEur: "11.80" }],
       totalUnits: 10,
@@ -595,6 +692,11 @@ function buildSeedState(): TradeState {
       shopName: "Mediterranean B2B Portal",
       channel: "B2B_PORTAL",
       customerName: "Catania Padel Club",
+      customerCode: "RET-IT-02",
+      taxCode: "EU_REVERSE_0",
+      shippingAddress: "Via Etnea 120, 95131 Catania CT, Italy",
+      paymentStatus: "UNPAID",
+      pickedLineKeys: [],
       status: "HOLD_REVIEW",
       lines: [{ sku: "PAD-PRO-09", size: "OS", color: "Petrol Slate", quantity: 8, unitPriceEur: "128.52", unitCostEur: "64.20" }],
       totalUnits: 8,
@@ -613,6 +715,18 @@ function buildSeedState(): TradeState {
       shopName: "Hal Far Outlet & POS",
       channel: "OUTLET_POS",
       customerName: "Walk-In Counter #14",
+      customerCode: "B2C-MT-06",
+      taxCode: "MT_VAT_18",
+      shippingAddress: "Hal Far Industrial Estate, Birzebbuga BBG 3000, Malta",
+      paymentStatus: "UNPAID",
+      pickedLineKeys: ["RUN-CARB-01|EU 41|Harbor Teal"],
+      packedBoxCount: 1,
+      packedWeightKg: 1.4,
+      carrier: "MaltaPost Express",
+      trackingNo: "MTP-884041",
+      sscc18: "053500420000004041",
+      packedAtUtc: "2026-12-22T14:10:00.000Z",
+      shippedAtUtc: "2026-12-22T15:30:00.000Z",
       status: "INVOICED",
       lines: [{ sku: "RUN-CARB-01", size: "EU 41", color: "Harbor Teal", quantity: 1, unitPriceEur: "111.75", unitCostEur: "58.40" }],
       totalUnits: 1,
@@ -625,6 +739,123 @@ function buildSeedState(): TradeState {
       invoiceNo: "INV-MT-2026-1001",
       createdAtUtc: "2026-12-22T16:40:00.000Z",
     },
+    {
+      id: "OMN-2026-405",
+      shopSlug: "malta-athletics",
+      shopName: "Malta Athletics Flagship",
+      channel: "B2C_WEB",
+      customerName: "Sliema Pro Sports",
+      customerCode: "RET-MT-01",
+      taxCode: "MT_VAT_18",
+      shippingAddress: "22 The Strand, Sliema SLM 1022, Malta",
+      paymentStatus: "UNPAID",
+      pickedLineKeys: ["PAD-PRO-09|OS|Petrol Slate"],
+      packedBoxCount: 1,
+      packedWeightKg: 1.8,
+      carrier: "DHL Express MT",
+      trackingNo: "DHL-MT-992014",
+      sscc18: "053500420000004058",
+      packedAtUtc: "2026-12-23T07:20:00.000Z",
+      shippedAtUtc: "2026-12-23T08:05:00.000Z",
+      status: "SHIPPED",
+      lines: [{ sku: "PAD-PRO-09", size: "OS", color: "Petrol Slate", quantity: 2, unitPriceEur: "189.00", unitCostEur: "64.20" }],
+      totalUnits: 2,
+      subtotalExVatEur: "378.00",
+      vatEur: "68.04",
+      totalIncVatEur: "446.04",
+      realizedMarginEur: "249.60",
+      pocketMarginPct: 66.0,
+      firedRules: [],
+      invoiceNo: null,
+      createdAtUtc: "2026-12-23T07:00:00.000Z",
+    },
+    {
+      id: "OMN-2026-406",
+      shopSlug: "valletta-fc-club",
+      shopName: "Valletta FC Club Shop",
+      channel: "CLUB_MICROSHOP",
+      customerName: "Gozo Trail & Swim Co",
+      customerCode: "RET-MT-03",
+      taxCode: "MT_VAT_18",
+      shippingAddress: "9 Republic Street, Victoria VCT 1012, Gozo",
+      paymentStatus: "PAID",
+      pickedLineKeys: ["FBL-MTC-05|Size 5|White/Amber"],
+      packedBoxCount: 2,
+      packedWeightKg: 4.5,
+      carrier: "DHL Express MT",
+      trackingNo: "DHL-MT-883901",
+      sscc18: "053500420000004065",
+      packedAtUtc: "2026-12-21T10:15:00.000Z",
+      shippedAtUtc: "2026-12-21T12:00:00.000Z",
+      paidAtUtc: "2026-12-22T09:00:00.000Z",
+      status: "PAID",
+      lines: [{ sku: "FBL-MTC-05", size: "Size 5", color: "White/Amber", quantity: 6, unitPriceEur: "33.15", unitCostEur: "11.80" }],
+      totalUnits: 6,
+      subtotalExVatEur: "198.90",
+      vatEur: "35.80",
+      totalIncVatEur: "234.70",
+      realizedMarginEur: "128.10",
+      pocketMarginPct: 64.4,
+      firedRules: [],
+      invoiceNo: "INV-MT-2026-1000",
+      createdAtUtc: "2026-12-21T09:30:00.000Z",
+    },
+  ];
+
+  const purchaseOrders: PurchaseOrder[] = [
+    {
+      id: "PO-MT-2026-101",
+      supplierCode: "SUP-CN-01",
+      containerNo: "MSCU8492014 [SYNTH]",
+      dockDoor: "DOCK-HF-01",
+      status: "IN_TRANSIT",
+      lines: [
+        { sku: "RUN-CARB-01", size: "EU 42", color: "Harbor Teal", quantity: 60, unitFobEur: "38.89" },
+        { sku: "FBL-MTC-05", size: "Size 5", color: "White/Amber", quantity: 100, unitFobEur: "9.07" },
+      ],
+      totalFobEur: "3240.40",
+      createdAtUtc: "2026-12-10T08:00:00.000Z",
+    },
+    {
+      id: "PO-MT-2026-102",
+      supplierCode: "SUP-PT-02",
+      containerNo: "CMAU5519082 [SYNTH]",
+      dockDoor: "DOCK-HF-02",
+      status: "IN_TRANSIT",
+      lines: [
+        { sku: "TRI-WET-04", size: "M", color: "Deep Sea", quantity: 25, unitFobEur: "60.00" },
+        { sku: "APP-COMP-07", size: "M", color: "Navy", quantity: 50, unitFobEur: "11.20" },
+      ],
+      totalFobEur: "2060.00",
+      createdAtUtc: "2026-12-15T10:30:00.000Z",
+    },
+    {
+      id: "PO-MT-2026-103",
+      supplierCode: "SUP-VN-03",
+      containerNo: null,
+      dockDoor: "DOCK-HF-03",
+      status: "ISSUED",
+      lines: [
+        { sku: "PAD-PRO-09", size: "OS", color: "Petrol Slate", quantity: 40, unitFobEur: "50.00" },
+      ],
+      totalFobEur: "2000.00",
+      createdAtUtc: "2026-12-20T14:00:00.000Z",
+    },
+  ];
+
+  const rmas: RmaRecord[] = [
+    { id: "RMA-2026-801", orderId: "OMN-2026-404", sku: "RUN-CARB-01", size: "EU 41", color: "Harbor Teal", quantity: 1, reason: "Open box size exchange", status: "RECEIVED", createdAtUtc: "2026-12-23T11:00:00.000Z" },
+    { id: "RMA-2026-802", orderId: "OMN-2026-405", sku: "PAD-PRO-09", size: "OS", color: "Petrol Slate", quantity: 1, reason: "Cosmetic paint chip", status: "REQUESTED", createdAtUtc: "2026-12-23T12:15:00.000Z" },
+    { id: "RMA-2026-800", orderId: "OMN-2026-406", sku: "FBL-MTC-05", size: "Size 5", color: "White/Amber", quantity: 1, reason: "Duplicate club order", status: "GRADED_CLOSED", grade: "GRADE_A_RESTOCK", creditNoteNo: "CN-MT-2026-300", createdAtUtc: "2026-12-22T09:00:00.000Z" },
+  ];
+
+  const customers: CustomerAccount[] = [
+    { accountCode: "RET-MT-01", name: "Sliema Pro Sports Ltd", segment: "B2B", country: "MT", vatId: "MT12345678SYNTH", taxCode: "MT_VAT_18", paymentTerms: "NET_30" },
+    { accountCode: "RET-IT-02", name: "Catania Padel Club SRL", segment: "B2B", country: "IT", vatId: "IT99887766SYNTH", taxCode: "EU_REVERSE_0", paymentTerms: "NET_60" },
+    { accountCode: "RET-MT-03", name: "Gozo Trail & Swim Co", segment: "B2B", country: "MT", vatId: "MT55443322SYNTH", taxCode: "MT_VAT_18", paymentTerms: "NET_30" },
+    { accountCode: "RET-GR-04", name: "Athens Aegean Runners SA", segment: "B2B", country: "GR", vatId: "EL44332211SYNTH", taxCode: "EU_REVERSE_0", paymentTerms: "NET_30" },
+    { accountCode: "CLB-MT-05", name: "Valletta FC Youth Academy", segment: "CLUB", country: "MT", vatId: "MT77665544SYNTH", taxCode: "MT_VAT_18", paymentTerms: "IMMEDIATE" },
+    { accountCode: "B2C-MT-06", name: "Malta Direct Web Shoppers", segment: "B2C", country: "MT", vatId: "MT-CONSUMER", taxCode: "MT_VAT_18", paymentTerms: "IMMEDIATE" },
   ];
 
   return {
@@ -642,6 +873,9 @@ function buildSeedState(): TradeState {
     flags,
     shops,
     orders,
+    purchaseOrders,
+    rmas,
+    customers,
     auditChain,
     traceSpans: [],
     metrics: {
@@ -737,6 +971,9 @@ export function buildPublicSnapshot() {
     flags: s.flags,
     shops: s.shops,
     orders: s.orders,
+    purchaseOrders: s.purchaseOrders,
+    rmas: s.rmas,
+    customers: s.customers,
     undoAvailable: (globalForTrade.__sportstradeUndoStack?.length ?? 0) > 0,
     undoLastLabel:
       globalForTrade.__sportstradeUndoStack && globalForTrade.__sportstradeUndoStack.length > 0
@@ -1112,6 +1349,11 @@ export async function checkoutShopOrder(
     shopName: shop.name,
     channel: shop.channel,
     customerName: input.customerName.trim() || "Walk-In Customer",
+    customerCode: shop.channel === "B2B_PORTAL" ? "RET-MT-01" : "B2C-MT-06",
+    taxCode: shop.vatRatePct === 0 ? "EU_REVERSE_0" : "MT_VAT_18",
+    shippingAddress: "Hal Far / Malta Direct Dispatch",
+    paymentStatus: "UNPAID",
+    pickedLineKeys: [],
     status,
     lines: orderLines,
     totalUnits: totalQty,
