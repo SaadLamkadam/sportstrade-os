@@ -183,6 +183,16 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
         </div>
 
         <div className="st-main-col">
+          <div className="st-demo-banner d-flex flex-wrap justify-content-between align-items-center gap-2" role="note">
+            <span>
+              <strong>Demo sandbox:</strong> Synthetic sample data for Valletta Athletic Imports Ltd. Not a live commercial store.
+            </span>
+            <span className="d-inline-flex flex-wrap gap-3">
+              <Link href="/pricing" className="text-decoration-none fw-semibold">Pricing &amp; trial</Link>
+              <Link href="/support" className="text-decoration-none fw-semibold">Support</Link>
+              <Link href="/terms" className="text-decoration-none fw-semibold">Legal &amp; terms</Link>
+            </span>
+          </div>
           <header className="st-topbar navbar navbar-expand-lg">
             <div className="d-flex align-items-center gap-2">
               <button
@@ -215,7 +225,7 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
                 type="button"
                 className="btn btn-outline-secondary"
                 onClick={() => setCmdkOpen(true)}
-                aria-label="Open command search (Cmd+K)"
+                aria-label="Find (Cmd+K) - open global search palette"
               >
                 <Search size={16} aria-hidden="true" />
                 <span className="d-none d-xl-inline">Find (Cmd+K)</span>
@@ -268,7 +278,7 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
                 onClick={() => setGuideOpen(true)}
               >
                 <HelpCircle size={16} aria-hidden="true" />
-                <span className="d-none d-md-inline">Quick Guide</span>
+                <span className="d-none d-md-inline">Quick guide</span>
               </button>
 
               {showReceipt && (
@@ -280,7 +290,7 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
                   aria-controls="apiReceiptDrawer"
                 >
                   <Terminal size={16} aria-hidden="true" />
-                  <span className="d-none d-md-inline">API Log</span>
+                  <span className="d-none d-md-inline">API log</span>
                 </button>
               )}
 
@@ -304,10 +314,10 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
               ) : (
                 <>
                   <Link href="/signup" className="btn btn-outline-secondary d-none d-md-inline-flex">
-                    Sign Up
+                    Start trial
                   </Link>
                   <Link href="/login" className="btn btn-outline-secondary">
-                    Sign In
+                    Sign in
                   </Link>
                 </>
               )}

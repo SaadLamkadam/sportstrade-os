@@ -4,13 +4,10 @@ import { useState } from "react";
 import { Boxes, CheckCircle2, Layers, Plus, ShieldAlert } from "lucide-react";
 import { ErpShell } from "@/components/ErpShell";
 import { useTrade } from "@/components/TradeProvider";
+import { CrudModal } from "@/components/CrudTableControls";
+import { EnterpriseDataTable, formatEur, type DataTableColumn } from "@/components/EnterpriseDataTable";
+import { GovErrorSummary, PageHeaderCard, ValidatedField, type FieldValidationError } from "@/components/FormControls";
 import { canRole } from "@/lib/auth/rbac";
-import {
-  CrudModal,
-  DataGridPagination,
-  DataGridToolbar,
-  exportRowsToCsv,
-} from "@/components/CrudTableControls";
 
 interface ReplenishResult {
   sku: string;
@@ -72,45 +69,32 @@ export default function InventoryPage() {
   const { snap, role, loading, callApi } = useTrade();
   const canWriteInventory = canRole(role, "inventory:write");
   const canOptimize = canRole(role, "replenishment:optimize");
-  const [filter, setFilter] = useState("");
-  const [catFilter, setCatFilter] = useState("ALL");
-  const [zoneFilter, setZoneFilter] = useState("ALL");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+
   const [category, setCategory] = useState<"Footwear" | "Padel" | "Triathlon" | "Football">("Footwear");
   const [monthIdx, setMonthIdx] = useState(8);
   const [opt, setOpt] = useState<ReplenishResult>(DEFAULT_PLAN);
   const [note, setNote] = useState<string | null>(null);
   const [noteTone, setNoteTone] = useState<"success" | "warning" | "danger">("success");
-  const [modalError, setModalError] = useState<string | null>(null);
+  const [formErrors, setFormErrors] = useState<FieldValidationError[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState<InventoryFormState>(EMPTY_FORM);
 
   const inventory = snap?.inventory ?? [];
-  const q = filter.trim().toLowerCase();
-  const filtered = inventory.filter((v) => {
-    const matchQ = !q || `${v.sku} ${v.title} ${v.size} ${v.color} ${v.category} ${v.warehouseBin}`.toLowerCase().includes(q);
-    const matchCat = catFilter === "ALL" || v.category === catFilter;
-    const matchZone = zoneFilter === "ALL" || v.abcZone === zoneFilter;
-    return matchQ && matchCat && matchZone;
-  });
-
-  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
-  const pagedRows = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
-
   const totalOnHand = inventory.reduce((s, v) => s + v.onHand, 0);
   const totalReserved = inventory.reduce((s, v) => s + v.reserved, 0);
   const totalAllocated = inventory.reduce((s, v) => s + v.allocated, 0);
   const totalAvailable = inventory.reduce((s, v) => s + v.available, 0);
 
+  const errorFor = (fieldId: string) => formErrors.find((e) => e.fieldId === fieldId) ?? null;
+
   const openCreate = () => {
-    setModalError(null);
+    setFormErrors([]);
     setForm(EMPTY_FORM);
     setModalOpen(true);
   };
 
   const openEdit = (v: (typeof inventory)[number]) => {
-    setModalError(null);
+    setFormErrors([]);
     setForm({
       mode: "edit",
       sku: v.sku,
@@ -119,7 +103,7 @@ export default function InventoryPage() {
       size: v.size,
       color: v.color,
       warehouseBin: v.warehouseBin,
-      abcZone: (v.abcZone === "B" || v.abcZone === "C" ? v.abcZone : "A"),
+      abcZone: v.abcZone === "B" || v.abcZone === "C" ? v.abcZone : "A",
       msrpExVatEur: v.msrpExVatEur,
       onHand: v.onHand,
       onHandDelta: 0,
@@ -127,24 +111,84 @@ export default function InventoryPage() {
     setModalOpen(true);
   };
 
-  const saveForm = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setModalError(null);
+  const validateClientForm = (): FieldValidationError[] => {
+    const errs: FieldValidationError[] = [];
+    const skuNorm = form.sku.trim().toUpperCase();
+    if (skuNorm.length < 3 || !/^[A-Z0-9-]+$/.test(skuNorm)) {
+      errs.push({
+        fieldId: "inv-sku",
+        label: "SKU code",
+        what: "SKU format is invalid.",
+        why: "SKUs must be at least 3 characters using uppercase letters, digits, or hyphens.",
+        fix: "Enter a code like RUN-TRAIL-02.",
+      });
+    }
+    if (form.title.trim().length < 2) {
+      errs.push({
+        fieldId: "inv-title",
+        label: "Product name",
+        what: "Product name is required.",
+        why: "Operators need a readable title on pick lists and invoices.",
+        fix: "Enter at least 2 characters.",
+      });
+    }
     if (form.mode === "create") {
+      const dup = inventory.find(
+        (v) =>
+          v.sku.toUpperCase() === skuNorm &&
+          v.size.toUpperCase() === form.size.trim().toUpperCase() &&
+          v.color.toLowerCase() === form.color.trim().toLowerCase(),
+      );
+      if (dup) {
+        errs.push({
+          fieldId: "inv-sku",
+          label: "SKU / size / color",
+          what: `Duplicate variant ${dup.sku} (${dup.size} / ${dup.color}).`,
+          why: "Each SKU-size-color combination maps to one unique ledger row.",
+          fix: "Use Edit on the existing row to adjust stock, or enter a new size/color.",
+        });
+      }
       if (!Number.isInteger(form.onHand) || form.onHand <= 0 || form.onHand > 50000) {
-        const msg = `Initial stock quantity must be a positive whole number between 1 and 50,000 (received ${form.onHand}).`;
-        setModalError(msg);
-        setNoteTone("danger");
-        setNote(msg);
-        return;
+        errs.push({
+          fieldId: "inv-qty",
+          label: "Initial stock quantity",
+          what: `Received invalid quantity (${form.onHand}).`,
+          why: "Initial stock must be a positive whole integer between 1 and 50,000.",
+          fix: "Enter a whole number greater than zero (e.g. 40).",
+        });
       }
     } else if (!Number.isInteger(form.onHandDelta) || Math.abs(form.onHandDelta) > 100000) {
-      const msg = "Stock adjustment must be a whole integer between -100,000 and 100,000.";
-      setModalError(msg);
+      errs.push({
+        fieldId: "inv-qty",
+        label: "Stock adjustment",
+        what: `Received invalid adjustment (${form.onHandDelta}).`,
+        why: "Adjustments must be whole integers between -100,000 and 100,000.",
+        fix: "Enter a whole number delta (e.g. +10 or -5).",
+      });
+    }
+    const msrpNum = Number(form.msrpExVatEur);
+    if (!Number.isFinite(msrpNum) || msrpNum <= 0) {
+      errs.push({
+        fieldId: "inv-msrp",
+        label: "Unit MSRP (EUR)",
+        what: "Price must be greater than zero.",
+        why: "Storefronts and margin guardrails divide by unit MSRP.",
+        fix: "Enter a positive decimal amount like 129.00.",
+      });
+    }
+    return errs;
+  };
+
+  const saveForm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const errs = validateClientForm();
+    if (errs.length > 0) {
+      setFormErrors(errs);
       setNoteTone("danger");
-      setNote(msg);
+      setNote(errs[0].what);
       return;
     }
+    setFormErrors([]);
 
     const method = form.mode === "create" ? "POST" : "PATCH";
     const res = await callApi(
@@ -171,7 +215,15 @@ export default function InventoryPage() {
     );
     if (!res.ok) {
       const errMsg = String(res.detail ?? `Request rejected (HTTP ${res.httpStatus}).`);
-      setModalError(errMsg);
+      setFormErrors([
+        {
+          fieldId: res.code === "ST-4008" ? "inv-sku" : "inv-qty",
+          label: "Server validation",
+          what: errMsg,
+          why: `Server returned HTTP ${res.httpStatus} (${String(res.code ?? "ERROR")}).`,
+          fix: "Review your inputs and try again.",
+        },
+      ]);
       setNoteTone(res.code === "ST-1013" ? "warning" : "danger");
       setNote(errMsg);
       return;
@@ -179,7 +231,7 @@ export default function InventoryPage() {
     setNoteTone("success");
     setNote(
       form.mode === "create"
-        ? `Added ${form.sku.toUpperCase()} (${form.size}) to the Hal Far stock table.`
+        ? `Added ${form.sku.toUpperCase()} (${form.size}) to Hal Far stock.`
         : `Updated ${form.sku} (${form.size}) in shelf ${form.warehouseBin}.`,
     );
     setModalOpen(false);
@@ -195,7 +247,7 @@ export default function InventoryPage() {
       setNote(String(res.detail ?? "Delete blocked by permissions."));
     } else {
       setNoteTone("success");
-      setNote(`Removed ${sku} (${size}, ${color}) from the stock table.`);
+      setNote(`Removed ${sku} (${size}, ${color}) from stock.`);
     }
   };
 
@@ -215,11 +267,17 @@ export default function InventoryPage() {
         referenceId: "ORD-DEMO-42",
       },
     });
-    if (res.replayed) {
-      setNote("Already reserved! Duplicate click safely ignored so stock is never double-booked.");
-    } else {
-      setNote("Reserved 5 pairs of EU 42 Running Shoes for Order ORD-DEMO-42.");
+    if (!res.ok) {
+      setNoteTone("danger");
+      setNote(String(res.detail ?? "Reservation failed."));
+      return;
     }
+    setNoteTone("success");
+    setNote(
+      res.replayed
+        ? "Already reserved. Duplicate click safely ignored via idempotency key."
+        : "Reserved 5 pairs of EU 42 Running Shoes for ORD-DEMO-42.",
+    );
   };
 
   const runOptimize = async () => {
@@ -229,39 +287,152 @@ export default function InventoryPage() {
     });
     if (res.result) {
       setOpt(res.result as ReplenishResult);
-      setNote(`Reorder plan updated for ${category}. Rounded cleanly to full supplier boxes.`);
+      setNoteTone("success");
+      setNote(`Reorder plan updated for ${category}. Rounded cleanly to supplier MOQ.`);
     }
   };
 
+  type InvRow = (typeof inventory)[number];
+  const columns: DataTableColumn<InvRow>[] = [
+    {
+      id: "sku",
+      header: "SKU",
+      sortable: true,
+      sortValue: (v) => v.sku,
+      exportValue: (v) => v.sku,
+      cell: (v) => <span className="num fw-semibold">{v.sku}</span>,
+    },
+    {
+      id: "product",
+      header: "Product",
+      sortable: true,
+      sortValue: (v) => v.title,
+      exportValue: (v) => v.title,
+      cell: (v) => (
+        <div>
+          <div className="fw-medium">{v.title}</div>
+          <div className="small text-body-secondary">{v.category}</div>
+        </div>
+      ),
+    },
+    {
+      id: "variant",
+      header: "Size / color",
+      sortable: true,
+      sortValue: (v) => `${v.size} ${v.color}`,
+      exportValue: (v) => `${v.size} / ${v.color}`,
+      cell: (v) => `${v.size} / ${v.color}`,
+    },
+    {
+      id: "bin",
+      header: "Shelf bin",
+      sortable: true,
+      sortValue: (v) => v.warehouseBin,
+      exportValue: (v) => `${v.warehouseBin} (${v.abcZone})`,
+      cell: (v) => <span className="num">{v.warehouseBin} ({v.abcZone})</span>,
+    },
+    {
+      id: "onHand",
+      header: "On hand",
+      align: "end",
+      sortable: true,
+      sortValue: (v) => v.onHand,
+      exportValue: (v) => v.onHand,
+      cell: (v) => v.onHand,
+    },
+    {
+      id: "reserved",
+      header: "Reserved",
+      align: "end",
+      sortable: true,
+      sortValue: (v) => v.reserved,
+      exportValue: (v) => v.reserved,
+      cell: (v) => v.reserved,
+    },
+    {
+      id: "allocated",
+      header: "Allocated",
+      align: "end",
+      sortable: true,
+      sortValue: (v) => v.allocated,
+      exportValue: (v) => v.allocated,
+      cell: (v) => v.allocated,
+    },
+    {
+      id: "available",
+      header: "Available",
+      align: "end",
+      sortable: true,
+      sortValue: (v) => v.available,
+      exportValue: (v) => v.available,
+      cell: (v) => (
+        <span className={`st-status ${v.available > 60 ? "st-tone-teal" : "st-tone-amber"}`}>
+          {v.available} left
+        </span>
+      ),
+    },
+    {
+      id: "msrp",
+      header: "Unit MSRP",
+      align: "end",
+      sortable: true,
+      sortValue: (v) => Number(v.msrpExVatEur),
+      exportValue: (v) => v.msrpExVatEur,
+      cell: (v) => formatEur(v.msrpExVatEur),
+    },
+    ...(canWriteInventory
+      ? [
+          {
+            id: "actions",
+            header: "Actions",
+            align: "end" as const,
+            cell: (v: InvRow) => (
+              <div className="d-inline-flex gap-2">
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary btn-sm-table"
+                  onClick={() => openEdit(v)}
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary btn-sm-table"
+                  disabled={loading}
+                  onClick={() => deleteRow(v.sku, v.size, v.color)}
+                >
+                  Delete
+                </button>
+              </div>
+            ),
+          },
+        ]
+      : []),
+  ];
+
   return (
     <ErpShell breadcrumb="Stock by Size">
-      <section className="card shadow-sm mb-3 st-band-compact" aria-label="Stock header">
-        <div className="row g-3 align-items-center">
-          <div className="col-lg-7">
-            <h1 className="mb-1">Stock by Size &amp; Reorders</h1>
-            <p className="text-body-secondary mb-0">
-              Search, filter, add, edit, or delete shoe sizes in Hal Far warehouse. Export CSV anytime.
-            </p>
-          </div>
-          <div className="col-lg-5 d-flex flex-wrap gap-2 justify-content-lg-end">
-            {canWriteInventory ? (
-              <>
-                <button type="button" className="btn btn-primary" disabled={loading} onClick={openCreate}>
-                  <Plus size={16} aria-hidden="true" />
-                  <span>Add Product Size</span>
-                </button>
-                <button type="button" className="btn btn-outline-secondary" disabled={loading} onClick={reserveFive}>
-                  Reserve 5 Pairs (EU 42)
-                </button>
-              </>
-            ) : (
-              <span className="st-status st-tone-neutral align-self-center">
-                Read-Only Catalog View ({role} role)
-              </span>
-            )}
-          </div>
-        </div>
-      </section>
+      <PageHeaderCard
+        title="Stock by size and reorders"
+        description="Search, sort, filter, select, and export Hal Far inventory. On hand - Reserved - Allocated = Available."
+        primaryAction={
+          canWriteInventory ? (
+            <button type="button" className="btn btn-primary" disabled={loading} onClick={openCreate}>
+              <Plus size={16} aria-hidden="true" />
+              <span>Add product size</span>
+            </button>
+          ) : undefined
+        }
+        secondaryActions={
+          canWriteInventory ? (
+            <button type="button" className="btn btn-outline-secondary" disabled={loading} onClick={reserveFive}>
+              Reserve 5 pairs (EU 42)
+            </button>
+          ) : (
+            <span className="st-status st-tone-neutral">Read-only catalog ({role} role)</span>
+          )
+        }
+      />
 
       {note && (
         <div
@@ -276,7 +447,7 @@ export default function InventoryPage() {
         <div className="col-sm-6 col-xl-3">
           <div className="st-kpi-card shadow-sm">
             <div>
-              <div className="small text-body-secondary mb-1">Total On Shelf</div>
+              <div className="small text-body-secondary mb-1">Total on shelf</div>
               <div className="fs-3 fw-bold num">{totalOnHand}</div>
               <div className="small text-body-secondary">Hal Far warehouse</div>
             </div>
@@ -286,7 +457,7 @@ export default function InventoryPage() {
         <div className="col-sm-6 col-xl-3">
           <div className="st-kpi-card shadow-sm">
             <div>
-              <div className="small text-body-secondary mb-1">Reserved Stock</div>
+              <div className="small text-body-secondary mb-1">Reserved stock</div>
               <div className="fs-3 fw-bold num">{totalReserved}</div>
               <div className="small text-body-secondary">Held for orders</div>
             </div>
@@ -296,9 +467,9 @@ export default function InventoryPage() {
         <div className="col-sm-6 col-xl-3">
           <div className="st-kpi-card shadow-sm">
             <div>
-              <div className="small text-body-secondary mb-1">Allocated (In Pick)</div>
+              <div className="small text-body-secondary mb-1">Allocated (in pick)</div>
               <div className="fs-3 fw-bold num">{totalAllocated}</div>
-              <div className="small text-body-secondary">Packed or staging.</div>
+              <div className="small text-body-secondary">Packed or staging</div>
             </div>
             <span className="st-kpi-icon st-tone-amber" aria-hidden="true"><Layers size={20} /></span>
           </div>
@@ -306,9 +477,9 @@ export default function InventoryPage() {
         <div className="col-sm-6 col-xl-3">
           <div className="st-kpi-card shadow-sm">
             <div>
-              <div className="small text-body-secondary mb-1">Ready to Sell</div>
+              <div className="small text-body-secondary mb-1">Ready to sell</div>
               <div className="fs-3 fw-bold num">{totalAvailable}</div>
-              <div className="small text-body-secondary">On Hand - Reserved - Allocated.</div>
+              <div className="small text-body-secondary">On hand - Reserved - Allocated</div>
             </div>
             <span className="st-kpi-icon st-tone-teal" aria-hidden="true"><CheckCircle2 size={20} /></span>
           </div>
@@ -319,31 +490,13 @@ export default function InventoryPage() {
         <div className="card-header bg-body-tertiary pt-2 pb-0 px-3">
           <ul className="nav nav-tabs card-header-tabs" role="tablist">
             <li className="nav-item" role="presentation">
-              <button
-                className="nav-link active"
-                id="stock-tab"
-                data-bs-toggle="tab"
-                data-bs-target="#stock-pane"
-                type="button"
-                role="tab"
-                aria-controls="stock-pane"
-                aria-selected="true"
-              >
-                Warehouse Stock
+              <button className="nav-link active" id="stock-tab" data-bs-toggle="tab" data-bs-target="#stock-pane" type="button" role="tab" aria-controls="stock-pane" aria-selected="true">
+                Warehouse stock
               </button>
             </li>
             <li className="nav-item" role="presentation">
-              <button
-                className="nav-link"
-                id="planner-tab"
-                data-bs-toggle="tab"
-                data-bs-target="#planner-pane"
-                type="button"
-                role="tab"
-                aria-controls="planner-pane"
-                aria-selected="false"
-              >
-                Smart Reorder Planner
+              <button className="nav-link" id="planner-tab" data-bs-toggle="tab" data-bs-target="#planner-pane" type="button" role="tab" aria-controls="planner-pane" aria-selected="false">
+                Reorder planner
               </button>
             </li>
           </ul>
@@ -351,186 +504,85 @@ export default function InventoryPage() {
 
         <div className="card-body st-band-workspace tab-content">
           <div className="tab-pane fade show active" id="stock-pane" role="tabpanel" aria-labelledby="stock-tab" tabIndex={0}>
-            <DataGridToolbar
-              searchId="sku-filter"
+            <EnterpriseDataTable
+              idPrefix="inv"
+              caption="Available stock by size and color"
+              rows={inventory}
+              getRowId={(v) => `${v.sku}::${v.size}::${v.color}`}
+              columns={columns}
               searchLabel="Search product, SKU, or size"
-              searchValue={filter}
-              onSearchChange={(val) => {
-                setFilter(val);
-                setPage(1);
-              }}
               searchPlaceholder="Try EU 42 or Padel"
+              searchText={(v) => `${v.sku} ${v.title} ${v.size} ${v.color} ${v.category} ${v.warehouseBin}`}
+              exportFilename="sportstrade-inventory.csv"
+              initialSortId="sku"
+              initialPageSize={5}
+              loading={!snap}
               filters={[
                 {
-                  id: "inv-cat-filter",
+                  id: "category",
                   label: "Category",
-                  value: catFilter,
-                  onChange: (val) => {
-                    setCatFilter(val);
-                    setPage(1);
-                  },
                   options: [
                     { value: "ALL", label: "All categories" },
                     { value: "Footwear", label: "Footwear" },
                     { value: "Padel", label: "Padel" },
                     { value: "Triathlon", label: "Triathlon" },
                     { value: "Football", label: "Football" },
+                    { value: "Apparel", label: "Apparel" },
                   ],
+                  predicate: (v, val) => v.category === val,
                 },
                 {
-                  id: "inv-zone-filter",
+                  id: "zone",
                   label: "Zone",
-                  value: zoneFilter,
-                  onChange: (val) => {
-                    setZoneFilter(val);
-                    setPage(1);
-                  },
                   options: [
                     { value: "ALL", label: "All zones" },
                     { value: "A", label: "Zone A (Fast)" },
                     { value: "B", label: "Zone B (Mid)" },
                     { value: "C", label: "Zone C (Slow)" },
                   ],
+                  predicate: (v, val) => v.abcZone === val,
                 },
               ]}
-              totalShowing={filtered.length}
-              totalAll={inventory.length}
-              onExportCsv={() =>
-                exportRowsToCsv(
-                  "sportstrade-inventory.csv",
-                  ["SKU", "Title", "Category", "Size", "Color", "Bin", "Zone", "On Hand", "Reserved", "Available", "MSRP EUR"],
-                  filtered.map((v) => [
-                    v.sku,
-                    v.title,
-                    v.category,
-                    v.size,
-                    v.color,
-                    v.warehouseBin,
-                    v.abcZone,
-                    v.onHand,
-                    v.reserved,
-                    v.available,
-                    v.msrpExVatEur,
-                  ]),
-                )
-              }
-            />
-
-            <div className="table-responsive border rounded">
-              <table className="table table-hover align-middle mb-0">
-                <caption className="visually-hidden">Available stock by size and color</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">SKU</th>
-                    <th scope="col">Product</th>
-                    <th scope="col">Size / Color</th>
-                    <th scope="col">Shelf</th>
-                    <th scope="col" className="text-end">On Hand</th>
-                    <th scope="col" className="text-end">Reserved</th>
-                    <th scope="col" className="text-end">Allocated</th>
-                    <th scope="col" className="text-end">Available</th>
-                    {canWriteInventory && <th scope="col" className="text-end">Actions</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {pagedRows.map((v) => (
-                    <tr key={`${v.sku}-${v.size}-${v.color}`}>
-                      <td className="num fw-semibold">{v.sku}</td>
-                      <td>
-                        <div className="fw-medium">{v.title}</div>
-                        <div className="small text-body-secondary">{v.category}</div>
-                      </td>
-                      <td>{v.size} / {v.color}</td>
-                      <td className="num">{v.warehouseBin} ({v.abcZone})</td>
-                      <td className="num text-end">{v.onHand}</td>
-                      <td className="num text-end">{v.reserved}</td>
-                      <td className="num text-end">{v.allocated}</td>
-                      <td className="text-end">
-                        <span className={`st-status ${v.available > 60 ? "st-tone-teal" : "st-tone-amber"}`}>
-                          {v.available} left
-                        </span>
-                      </td>
-                      {canWriteInventory && (
-                        <td className="text-end">
-                          <div className="d-inline-flex gap-2">
-                            <button
-                              type="button"
-                              className="btn btn-outline-secondary btn-sm-table"
-                              onClick={() => openEdit(v)}
-                            >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-outline-secondary btn-sm-table"
-                              disabled={loading}
-                              onClick={() => deleteRow(v.sku, v.size, v.color)}
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                  {pagedRows.length === 0 && (
-                    <tr>
-                      <td colSpan={canWriteInventory ? 9 : 8} className="text-center text-body-secondary py-4">
-                        No products match your search or filter.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            <DataGridPagination
-              idPrefix="inv-page"
-              page={safePage}
-              pageSize={pageSize}
-              total={filtered.length}
-              onPageChange={setPage}
-              onPageSizeChange={setPageSize}
             />
           </div>
 
           <div className="tab-pane fade" id="planner-pane" role="tabpanel" aria-labelledby="planner-tab" tabIndex={0}>
             <div className="row g-4">
               <div className="col-lg-4">
-                <h2 className="mb-1">Smart Reorder Planner</h2>
+                <h2 className="mb-1">Smart reorder planner</h2>
                 <p className="small text-body-secondary mb-3">
                   Recommended order: <strong className="num">{opt.snappedPoQty} items</strong> ({opt.containerFillPct40Hc}% of a 40ft container).
                 </p>
                 <div className="mb-3">
-                  <label htmlFor="cat-sel" className="form-label small fw-semibold">Sport Category</label>
+                  <label htmlFor="cat-sel" className="form-label small fw-semibold">Sport category</label>
                   <select id="cat-sel" className="form-select" value={category} onChange={(e) => setCategory(e.target.value as typeof category)}>
-                    <option value="Footwear">Running Shoes</option>
-                    <option value="Padel">Padel Rackets</option>
-                    <option value="Triathlon">Triathlon Wetsuits</option>
-                    <option value="Football">Match Footballs</option>
+                    <option value="Footwear">Running shoes</option>
+                    <option value="Padel">Padel rackets</option>
+                    <option value="Triathlon">Triathlon wetsuits</option>
+                    <option value="Football">Match footballs</option>
                   </select>
                 </div>
                 <div className="mb-3">
                   <label htmlFor="month-sel" className="form-label small fw-semibold">Season</label>
                   <select id="month-sel" className="form-select" value={monthIdx} onChange={(e) => setMonthIdx(Number(e.target.value))}>
-                    <option value={4}>May (Summer Peak)</option>
-                    <option value={8}>September (Club Season)</option>
+                    <option value={4}>May (summer peak)</option>
+                    <option value={8}>September (club season)</option>
                     <option value={11}>December</option>
                   </select>
                 </div>
                 <button type="button" className="btn btn-outline-secondary" disabled={loading || !canOptimize} onClick={runOptimize}>
-                  {canOptimize ? "Update Reorder Plan" : "Reorder View Only"}
+                  {canOptimize ? "Update reorder plan" : "Reorder view only"}
                 </button>
               </div>
               <div className="col-lg-8">
-                <div className="table-responsive border rounded">
+                <div className="table-responsive border rounded" tabIndex={0}>
                   <table className="table table-hover align-middle mb-0">
                     <caption className="visually-hidden">Recommended units to order per shoe size</caption>
                     <thead>
                       <tr>
-                        <th scope="col">Shoe Size</th>
-                        <th scope="col" className="text-end">Share of Sales</th>
-                        <th scope="col" className="text-end">Units to Order</th>
+                        <th scope="col">Shoe size</th>
+                        <th scope="col" className="text-end">Share of sales</th>
+                        <th scope="col" className="text-end">Units to order</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -552,117 +604,107 @@ export default function InventoryPage() {
 
       <CrudModal
         open={modalOpen}
-        title={form.mode === "create" ? "Add Product Size" : `Edit ${form.sku} (${form.size})`}
+        title={form.mode === "create" ? "Add product size" : `Edit ${form.sku} (${form.size})`}
         onClose={() => setModalOpen(false)}
       >
-        <form onSubmit={saveForm}>
-          {modalError && (
-            <div className="alert alert-danger py-2 small mb-3" role="alert">
-              {modalError}
-            </div>
-          )}
+        <form onSubmit={saveForm} noValidate>
+          <GovErrorSummary errors={formErrors} />
           <div className="row g-3">
             <div className="col-md-4">
-              <label htmlFor="inv-sku" className="form-label small fw-semibold">SKU Code</label>
-              <input
-                id="inv-sku"
-                className="form-control"
-                required
-                disabled={form.mode === "edit"}
-                value={form.sku}
-                onChange={(e) => setForm({ ...form, sku: e.target.value })}
-                placeholder="RUN-TRAIL-02"
-              />
+              <ValidatedField id="inv-sku" label="SKU code" hint="Letters, digits, hyphens" error={errorFor("inv-sku")}>
+                <input
+                  id="inv-sku"
+                  className={`form-control num ${errorFor("inv-sku") ? "is-invalid" : ""}`}
+                  required
+                  disabled={form.mode === "edit"}
+                  aria-invalid={Boolean(errorFor("inv-sku"))}
+                  value={form.sku}
+                  onChange={(e) => setForm({ ...form, sku: e.target.value })}
+                  placeholder="RUN-TRAIL-02"
+                />
+              </ValidatedField>
             </div>
             <div className="col-md-8">
-              <label htmlFor="inv-title" className="form-label small fw-semibold">Product Name</label>
-              <input
-                id="inv-title"
-                className="form-control"
-                required
-                value={form.title}
-                onChange={(e) => setForm({ ...form, title: e.target.value })}
-                placeholder="Harbor Trail Runner"
-              />
+              <ValidatedField id="inv-title" label="Product name" error={errorFor("inv-title")}>
+                <input
+                  id="inv-title"
+                  className={`form-control ${errorFor("inv-title") ? "is-invalid" : ""}`}
+                  required
+                  aria-invalid={Boolean(errorFor("inv-title"))}
+                  value={form.title}
+                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  placeholder="Harbor Trail Runner"
+                />
+              </ValidatedField>
             </div>
             <div className="col-md-4">
-              <label htmlFor="inv-cat" className="form-label small fw-semibold">Category</label>
-              <select
-                id="inv-cat"
-                className="form-select"
-                value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value })}
-              >
+              <label htmlFor="inv-cat" className="form-label small fw-semibold mb-1">Category</label>
+              <select id="inv-cat" className="form-select" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
                 <option value="Footwear">Footwear</option>
                 <option value="Padel">Padel</option>
                 <option value="Triathlon">Triathlon</option>
                 <option value="Football">Football</option>
+                <option value="Apparel">Apparel</option>
               </select>
             </div>
             <div className="col-md-4">
-              <label htmlFor="inv-size" className="form-label small fw-semibold">Size</label>
-              <input
-                id="inv-size"
-                className="form-control"
-                required
-                disabled={form.mode === "edit"}
-                value={form.size}
-                onChange={(e) => setForm({ ...form, size: e.target.value })}
-              />
+              <label htmlFor="inv-size" className="form-label small fw-semibold mb-1">Size</label>
+              <input id="inv-size" className="form-control" required disabled={form.mode === "edit"} value={form.size} onChange={(e) => setForm({ ...form, size: e.target.value })} />
             </div>
             <div className="col-md-4">
-              <label htmlFor="inv-color" className="form-label small fw-semibold">Color</label>
-              <input
-                id="inv-color"
-                className="form-control"
-                required
-                disabled={form.mode === "edit"}
-                value={form.color}
-                onChange={(e) => setForm({ ...form, color: e.target.value })}
-              />
+              <label htmlFor="inv-color" className="form-label small fw-semibold mb-1">Color</label>
+              <input id="inv-color" className="form-control" required disabled={form.mode === "edit"} value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} />
             </div>
             <div className="col-md-4">
-              <label htmlFor="inv-bin" className="form-label small fw-semibold">Shelf Bin</label>
-              <input
-                id="inv-bin"
-                className="form-control"
-                required
-                value={form.warehouseBin}
-                onChange={(e) => setForm({ ...form, warehouseBin: e.target.value })}
-              />
+              <label htmlFor="inv-bin" className="form-label small fw-semibold mb-1">Shelf bin</label>
+              <input id="inv-bin" className="form-control num" required value={form.warehouseBin} onChange={(e) => setForm({ ...form, warehouseBin: e.target.value })} />
             </div>
             <div className="col-md-4">
-              <label htmlFor="inv-zone" className="form-label small fw-semibold">ABC Zone</label>
-              <select
-                id="inv-zone"
-                className="form-select"
-                value={form.abcZone}
-                onChange={(e) => setForm({ ...form, abcZone: e.target.value as "A" | "B" | "C" })}
-              >
-                <option value="A">Zone A (Fast)</option>
-                <option value="B">Zone B (Medium)</option>
-                <option value="C">Zone C (Slow)</option>
+              <label htmlFor="inv-zone" className="form-label small fw-semibold mb-1">ABC zone</label>
+              <select id="inv-zone" className="form-select" value={form.abcZone} onChange={(e) => setForm({ ...form, abcZone: e.target.value as "A" | "B" | "C" })}>
+                <option value="A">Zone A (fast)</option>
+                <option value="B">Zone B (medium)</option>
+                <option value="C">Zone C (slow)</option>
               </select>
             </div>
             <div className="col-md-4">
-              <label htmlFor="inv-qty" className="form-label small fw-semibold">
-                {form.mode === "create" ? "Initial Stock Qty" : "Stock Adjustment (+/-)"}
-              </label>
-              <input
+              <ValidatedField id="inv-msrp" label="Unit MSRP (EUR)" error={errorFor("inv-msrp")}>
+                <input
+                  id="inv-msrp"
+                  type="text"
+                  inputMode="decimal"
+                  className={`form-control num ${errorFor("inv-msrp") ? "is-invalid" : ""}`}
+                  required
+                  aria-invalid={Boolean(errorFor("inv-msrp"))}
+                  value={form.msrpExVatEur}
+                  onChange={(e) => setForm({ ...form, msrpExVatEur: e.target.value })}
+                />
+              </ValidatedField>
+            </div>
+            <div className="col-md-6">
+              <ValidatedField
                 id="inv-qty"
-                type="number"
-                required
-                step={1}
-                min={form.mode === "create" ? 1 : -100000}
-                max={form.mode === "create" ? 50000 : 100000}
-                className="form-control"
-                value={form.mode === "create" ? form.onHand : form.onHandDelta}
-                onChange={(e) =>
-                  form.mode === "create"
-                    ? setForm({ ...form, onHand: Number(e.target.value) })
-                    : setForm({ ...form, onHandDelta: Number(e.target.value) })
-                }
-              />
+                label={form.mode === "create" ? "Initial stock quantity" : "Stock adjustment (+/-)"}
+                hint={form.mode === "create" ? "Positive whole integer (1 to 50,000)" : "Whole integer delta"}
+                error={errorFor("inv-qty")}
+              >
+                <input
+                  id="inv-qty"
+                  type="number"
+                  required
+                  step={1}
+                  min={form.mode === "create" ? 1 : -100000}
+                  max={form.mode === "create" ? 50000 : 100000}
+                  className={`form-control num ${errorFor("inv-qty") ? "is-invalid" : ""}`}
+                  aria-invalid={Boolean(errorFor("inv-qty"))}
+                  value={form.mode === "create" ? form.onHand : form.onHandDelta}
+                  onChange={(e) =>
+                    form.mode === "create"
+                      ? setForm({ ...form, onHand: Number(e.target.value) })
+                      : setForm({ ...form, onHandDelta: Number(e.target.value) })
+                  }
+                />
+              </ValidatedField>
             </div>
           </div>
           <div className="d-flex justify-content-end gap-2 mt-4">
@@ -670,7 +712,7 @@ export default function InventoryPage() {
               Cancel
             </button>
             <button type="submit" className="btn btn-primary" disabled={loading}>
-              {form.mode === "create" ? "Save Product" : "Save Changes"}
+              {form.mode === "create" ? "Save product" : "Save changes"}
             </button>
           </div>
         </form>

@@ -8,7 +8,14 @@ import type { OrderLifecycleEvent } from "@/lib/domain/orderMachine";
 export async function POST(req: Request) {
   return handleTradeRoute(req, "orders.transition", async () => {
     const { role } = resolveRequestRole(req, "retailer");
-    const body = (await req.json()) as { orderId: string; event: OrderLifecycleEvent["type"] };
+    const body = (await req.json()) as {
+      orderId: string;
+      event: OrderLifecycleEvent["type"];
+      boxCount?: number;
+      weightKg?: number;
+      carrier?: string;
+      trackingNo?: string;
+    };
 
     if (body.event === "APPROVE_ORDER" || body.event === "CANCEL_ORDER") {
       assertRolePermission(role, "orders:approve");
@@ -21,7 +28,12 @@ export async function POST(req: Request) {
     const s = getTradeState();
     s.metrics.requestsTotal += 1;
 
-    const res = transitionOmnichannelOrder(role, String(body.orderId), { type: body.event });
+    const res = transitionOmnichannelOrder(role, String(body.orderId), { type: body.event }, {
+      boxCount: body.boxCount,
+      weightKg: body.weightKg,
+      carrier: body.carrier,
+      trackingNo: body.trackingNo,
+    });
     if (!res.ok) {
       throw new TradeProblemError("ST-4009", 409, "INVALID_TRANSITION", res.detail ?? "Order transition rejected.");
     }

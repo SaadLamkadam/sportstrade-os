@@ -30,6 +30,7 @@ export interface Snapshot {
     color: string;
     warehouseBin: string;
     abcZone: string;
+    ean13?: string;
     unitLandedCostEur: string;
     msrpExVatEur: string;
     onHand: number;
@@ -139,7 +140,30 @@ export interface Snapshot {
     shopName: string;
     channel: "B2C_WEB" | "CLUB_MICROSHOP" | "OUTLET_POS" | "B2B_PORTAL";
     customerName: string;
-    status: "QUOTED" | "HOLD_REVIEW" | "CONFIRMED" | "PICKING" | "SHIPPED" | "INVOICED" | "RMA_RETURNED" | "CANCELLED";
+    customerCode?: string;
+    taxCode?: string;
+    shippingAddress?: string;
+    paymentStatus?: "UNPAID" | "PAID";
+    pickedLineKeys?: string[];
+    packedBoxCount?: number | null;
+    packedWeightKg?: number | null;
+    carrier?: string | null;
+    trackingNo?: string | null;
+    sscc18?: string | null;
+    packedAtUtc?: string | null;
+    shippedAtUtc?: string | null;
+    paidAtUtc?: string | null;
+    status:
+      | "QUOTED"
+      | "HOLD_REVIEW"
+      | "CONFIRMED"
+      | "PICKING"
+      | "PACKED"
+      | "SHIPPED"
+      | "INVOICED"
+      | "PAID"
+      | "RMA_RETURNED"
+      | "CANCELLED";
     lines: Array<{ sku: string; size: string; color: string; quantity: number; unitPriceEur: string; unitCostEur: string }>;
     totalUnits: number;
     subtotalExVatEur: string;
@@ -150,6 +174,38 @@ export interface Snapshot {
     firedRules: string[];
     invoiceNo: string | null;
     createdAtUtc: string;
+  }>;
+  purchaseOrders?: Array<{
+    id: string;
+    supplierCode: string;
+    containerNo: string | null;
+    dockDoor: string;
+    status: "ISSUED" | "IN_TRANSIT" | "RECEIVED";
+    lines: Array<{ sku: string; size: string; color: string; quantity: number; unitFobEur: string }>;
+    totalFobEur: string;
+    createdAtUtc: string;
+  }>;
+  rmas?: Array<{
+    id: string;
+    orderId: string;
+    sku: string;
+    size: string;
+    color: string;
+    quantity: number;
+    reason: string;
+    status: "REQUESTED" | "RECEIVED" | "GRADED_CLOSED";
+    grade?: "GRADE_A_RESTOCK" | "GRADE_B_REFURBISH" | "GRADE_C_DEFECT_CLAIM";
+    creditNoteNo?: string | null;
+    createdAtUtc: string;
+  }>;
+  customers?: Array<{
+    accountCode: string;
+    name: string;
+    segment: "B2B" | "CLUB" | "B2C";
+    country: string;
+    vatId: string;
+    taxCode: "MT_VAT_18" | "EU_REVERSE_0";
+    paymentTerms: "IMMEDIATE" | "NET_30" | "NET_60";
   }>;
   undoAvailable?: boolean;
   undoLastLabel?: string | null;

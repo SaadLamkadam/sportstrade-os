@@ -17,7 +17,10 @@
   --bs-primary: #1d4ed8;
   --bs-primary-rgb: 29, 78, 216;
   --bs-link-color: #1d4ed8;
+  --bs-link-color-rgb: 29, 78, 216;
   --bs-link-hover-color: #1e3a8a;
+  --bs-link-hover-color-rgb: 30, 58, 138;
+  --bs-code-color: #9d174d;
   --bs-border-radius: 0.375rem;
   --bs-border-radius-sm: 0.25rem;
   --bs-border-radius-lg: 0.5rem;
@@ -538,6 +541,105 @@ summary {
 }
 
 /* Tables */
+.st-sticky-table-wrap {
+  max-height: 540px;
+  overflow: auto;
+}
+
+.st-sticky-table-wrap thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: var(--st-surface-alt);
+  box-shadow: inset 0 -1px 0 var(--bs-border-color);
+}
+
+.st-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 0;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.st-sort-btn:hover {
+  color: var(--bs-primary);
+}
+
+.st-density-compact td,
+.st-density-compact th {
+  padding: 0.4rem 0.65rem;
+  font-size: 0.84rem;
+}
+
+.st-density-standard td,
+.st-density-standard th {
+  padding: 0.65rem 0.85rem;
+  font-size: 0.9rem;
+}
+
+.st-density-comfortable td,
+.st-density-comfortable th {
+  padding: 0.95rem 1rem;
+  font-size: 0.95rem;
+}
+
+.st-skeleton-line {
+  height: 18px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--bs-tertiary-bg) 25%, var(--st-surface-alt) 50%, var(--bs-tertiary-bg) 75%);
+  background-size: 200% 100%;
+  animation: st-shimmer 1.2s infinite ease-in-out;
+}
+
+@keyframes st-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* GOV.UK style Error Summary */
+.st-error-summary {
+  border: 2px solid #b91c1c;
+  border-left-width: 6px;
+  border-radius: 6px;
+  background-color: #fef2f2;
+  color: #7f1d1d;
+  padding: 0.85rem 1rem;
+}
+
+[data-bs-theme="dark"] .st-error-summary {
+  background-color: #3f1818;
+  color: #fecaca;
+  border-color: #ef4444;
+}
+
+.st-demo-banner {
+  background-color: #f1f5f9;
+  border-bottom: 1px solid var(--bs-border-color);
+  color: #1e293b;
+  padding: 0.35rem 1.5rem;
+  font-size: 0.82rem;
+}
+
+.st-demo-banner a {
+  color: #1e3a8a;
+}
+
+[data-bs-theme="dark"] .st-demo-banner {
+  background-color: #0f172a;
+  color: #cbd5e1;
+}
+
+[data-bs-theme="dark"] .st-demo-banner a {
+  color: #93c5fd;
+}
+
 .table th {
   font-size: 0.78rem;
   text-transform: none;
@@ -553,6 +655,35 @@ summary {
   font-size: 0.9rem;
   vertical-align: middle;
   padding: 0.65rem 0.85rem;
+}
+
+/* 360px Mobile Viewport Hardening */
+@media (max-width: 480px) {
+  .st-topbar {
+    padding: 0.5rem 0.75rem;
+  }
+  .st-demo-banner {
+    padding: 0.35rem 0.75rem;
+  }
+  .st-band-compact,
+  .st-band-workspace {
+    padding: 1rem;
+  }
+  .st-header-actions {
+    width: 100%;
+  }
+  .st-header-actions .btn {
+    flex: 1 1 auto;
+  }
+  .st-data-table .btn-group {
+    width: 100%;
+  }
+  .st-data-table .btn-group .btn {
+    flex: 1 1 0;
+    padding-left: 0.4rem;
+    padding-right: 0.4rem;
+    font-size: 0.8rem;
+  }
 }
 
 .st-receipt {

@@ -1,6 +1,6 @@
 # SportsTrade OS - Automated Invariant Verification Report
 
-> Generated deterministically by `npm run grade:redteam` on 2026-12-24T08:09:52.587Z.
+> Generated deterministically by `npm run grade:redteam` on 2026-12-24T11:07:52.500Z.
 
 ## Verification Scope Summary (18/18 Automated Probes PASS)
 

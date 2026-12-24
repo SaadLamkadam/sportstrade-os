@@ -1,81 +1,145 @@
+import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-async function assertWcagClean(page: import("@playwright/test").Page) {
-  const results = await new AxeBuilder({ page }).analyze();
+const RECEIPT_DIR = "public/receipts";
+
+async function assertWcag22Aa(page: import("@playwright/test").Page) {
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
   const severe = results.violations.filter((v) => v.impact === "critical" || v.impact === "serious");
   expect(severe).toEqual([]);
 }
 
-test("SportsTrade OS single-font semi-dark CRUD E2E and WCAG 2.2 AA check", async ({ page }) => {
-  // 1. Overview dashboard
-  await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Malta Sports Trade Hub");
-  await assertWcagClean(page);
+test.describe("SportsTrade OS Enterprise UI, WCAG 2.2 AA, Keyboard, Mobile 360px", () => {
+  test.beforeAll(() => {
+    mkdirSync(RECEIPT_DIR, { recursive: true });
+  });
 
-  // Verify single unified font family (IBM Plex Sans) across h1, body, and tabular numerals
-  const fonts = await page.evaluate(() => ({
-    h1: getComputedStyle(document.querySelector("h1")!).fontFamily,
-    body: getComputedStyle(document.body).fontFamily,
-    num: getComputedStyle(document.querySelector(".num")!).fontFamily,
-  }));
-  expect(fonts.h1).toContain("IBM Plex Sans");
-  expect(fonts.body).toContain("IBM Plex Sans");
-  expect(fonts.num).toContain("IBM Plex Sans");
+  test("1. WCAG 2.2 AA axe scan, single font, tabular right-aligned money, honest claims", async ({ page }) => {
+    const routes = [
+      "/",
+      "/inventory",
+      "/imports",
+      "/orders",
+      "/orders/OMN-2026-401",
+      "/b2b",
+      "/wms",
+      "/shops",
+      "/usability-lab",
+      "/pricing",
+      "/signup",
+      "/support",
+      "/terms",
+      "/integrations",
+      "/case-studies",
+    ];
+    for (const r of routes) {
+      await page.goto(r);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await assertWcag22Aa(page);
+    }
 
-  await page.getByRole("button", { name: /Check Activity Log/i }).click();
-  await expect(page.locator("main").getByRole("status")).toContainText("All clear");
+    await page.goto("/usability-lab");
+    await expect(page.locator("main")).toContainText("NOT MEASURED");
+    const labText = await page.locator("main").innerText();
+    expect(labText).not.toMatch(/98\/100|SUS\s*92|10\/10|\bA\+\b/);
+    await page.screenshot({ path: `${RECEIPT_DIR}/verification-lab-honest.png`, fullPage: false });
+  });
 
-  // 2. Incoming Ships (/imports)
-  await page.locator("aside.st-sidebar").getByRole("link", { name: /Incoming Ships/i }).click();
-  await expect(page).toHaveURL(/\/imports/);
-  await assertWcagClean(page);
-  await page.getByRole("button", { name: /Check Missing Papers/i }).click();
-  await expect(page.locator("main").getByRole("status")).toContainText("Paused");
-  await page.getByRole("button", { name: /Complete Papers & Release/i }).click();
-  await expect(page.locator("main").getByRole("status")).toContainText("cleared");
+  test("2. EnterpriseDataTable sort, filter, density, selection, bulk export, empty state", async ({ page }) => {
+    await page.goto("/inventory");
+    await expect(page.locator(".st-data-table")).toBeVisible();
 
-  // 3. Wholesale & Credit (/b2b) - Bootstrap Popper dropdown role switch
-  await page.locator("aside.st-sidebar").getByRole("link", { name: /Wholesale & Credit/i }).click();
-  await expect(page).toHaveURL(/\/b2b/);
-  await assertWcagClean(page);
-  await page.locator("#role-dropdown-btn").click();
-  await page.locator('.dropdown-item[data-role="retailer"]').click();
-  await page.getByRole("button", { name: "Approve", exact: true }).first().click();
-  await expect(page.locator("main").getByRole("status")).toContainText("Manager (Admin)");
+    // Sort by On hand
+    await page.getByRole("button", { name: "On hand" }).click();
+    await expect(page.locator('th[aria-sort="ascending"]')).toContainText("On hand");
 
-  // Switch back to admin for inventory CRUD
-  await page.locator("#role-dropdown-btn").click();
-  await page.locator('.dropdown-item[data-role="admin"]').click();
+    // Density toggle
+    await page.getByRole("button", { name: "Compact" }).click();
+    await expect(page.locator("table.st-density-compact")).toBeVisible();
+    await page.getByRole("button", { name: "Comfortable" }).click();
+    await expect(page.locator("table.st-density-comfortable")).toBeVisible();
 
-  // 4. Stock by Size (/inventory) - Full CRUD lifecycle
-  await page.locator("aside.st-sidebar").getByRole("link", { name: /Stock by Size/i }).click();
-  await expect(page).toHaveURL(/\/inventory/);
-  await assertWcagClean(page);
+    // Row selection & bulk bar
+    const rowChecks = page.locator('tbody input[type="checkbox"]');
+    await rowChecks.nth(0).check();
+    await rowChecks.nth(1).check();
+    await expect(page.locator(".st-bulk-bar")).toContainText("2 rows selected");
+    await page.screenshot({ path: `${RECEIPT_DIR}/desktop-inventory.png`, fullPage: false });
 
-  await page.getByRole("button", { name: /Add Product Size/i }).click();
-  await page.fill("#inv-sku", "TEST-SHOE-99");
-  await page.fill("#inv-title", "E2E Tempo Runner");
-  await page.fill("#inv-size", "EU 44");
-  await page.fill("#inv-color", "Cobalt");
-  await page.fill("#inv-qty", "25");
-  await page.getByRole("button", { name: /Save Product/i }).click();
-  await expect(page.locator("main").getByRole("status")).toContainText("TEST-SHOE-99");
+    // Empty state + clear filters
+    await page.fill("#inv-search", "ZZZZ-NO-MATCH-999");
+    await expect(page.getByTestId("inv-table").locator("tbody")).toContainText("No matching records");
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await expect(page.getByTestId("inv-table").locator("tbody tr").first()).toBeVisible();
+  });
 
-  await page.fill("#sku-filter", "TEST-SHOE-99");
-  await expect(page.locator("#stock-pane tbody")).toContainText("TEST-SHOE-99");
-  await page.getByRole("button", { name: "Delete", exact: true }).first().click();
-  await expect(page.locator("main").getByRole("status")).toContainText("Removed TEST-SHOE-99");
+  test("3. GOV.UK error summary, duplicate SKU + negative -999 blocked, retailer RBAC", async ({ page, request }) => {
+    await page.goto("/inventory");
+    await page.getByRole("button", { name: "Add product size" }).click();
+    await page.fill("#inv-sku", "RUN-CARB-01");
+    await page.fill("#inv-title", "Duplicate Attempt");
+    await page.fill("#inv-size", "EU 41");
+    await page.fill("#inv-color", "Harbor Teal");
+    await page.fill("#inv-qty", "-999");
+    await page.getByRole("button", { name: "Save product" }).click();
+    await expect(page.locator(".st-error-summary")).toBeVisible();
+    await expect(page.locator(".st-error-summary")).toContainText("Duplicate variant");
+    await page.getByRole("button", { name: "Cancel" }).click();
 
-  // 5. Picking & Returns (/wms)
-  await page.locator("aside.st-sidebar").getByRole("link", { name: /Picking & Returns/i }).click();
-  await expect(page).toHaveURL(/\/wms/);
-  await assertWcagClean(page);
+    // Retailer role hides mutation buttons and server returns 403
+    await page.locator("#role-dropdown-btn").click();
+    await page.locator('.dropdown-item[data-role="retailer"]').click();
+    await expect(page.getByRole("button", { name: "Add product size" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
 
-  // 6. Store Safety & Log (/governance)
-  await page.locator("aside.st-sidebar").getByRole("link", { name: /Order Safety & Log/i }).click();
-  await expect(page).toHaveURL(/\/governance/);
-  await assertWcagClean(page);
-  await page.getByRole("button", { name: /Check Suspicious Bulk Order/i }).click();
-  await expect(page.locator("main").getByRole("status")).toContainText("Held for review");
+    const apiRes = await request.post("/api/v1/records", {
+      headers: { "x-trade-role": "retailer" },
+      data: { entity: "inventory", data: { sku: "BAD-1", title: "Bad", size: "EU 42", color: "Red", onHand: 5 } },
+    });
+    expect(apiRes.status()).toBe(403);
+  });
+
+  test("4. Order Detail pick -> pack -> ship gate + PDF invoice + keyboard Cmd+K 7-entity search", async ({ page, request }) => {
+    // Direct skip CONFIRMED -> SHIP_ORDER blocked (409)
+    const skipRes = await request.post("/api/v1/orders/transition", {
+      headers: { "x-trade-role": "admin" },
+      data: { orderId: "OMN-2026-401", event: "SHIP_ORDER" },
+    });
+    expect(skipRes.status()).toBe(409);
+
+    await page.goto("/orders/OMN-2026-401");
+    await expect(page.getByRole("button", { name: "Ship order" })).toHaveCount(0);
+    await page.screenshot({ path: `${RECEIPT_DIR}/order-detail-pack-ship.png`, fullPage: false });
+
+    // PDF invoice endpoint returns real %PDF-
+    const pdfRes = await request.get("/api/v1/orders/OMN-2026-401/invoice.pdf");
+    expect(pdfRes.status()).toBe(200);
+    expect((await pdfRes.body()).slice(0, 5).toString("utf8")).toBe("%PDF-");
+
+    // Keyboard skip link & Cmd+K global 7-entity search
+    await page.goto("/");
+    await page.keyboard.press("Tab");
+    await expect(page.locator(".skip-link")).toBeFocused();
+    await page.keyboard.press("Control+k");
+    await expect(page.getByRole("dialog", { name: "Global search palette" })).toBeVisible();
+    await page.keyboard.type("RMA-2026");
+    await expect(page.locator("[cmdk-list]")).toContainText("RMA-2026");
+  });
+
+  test("5. 360px mobile viewport has zero horizontal overflow and scan check works", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/wms");
+    await page.locator("#scan-tab").click();
+    await page.fill("#wms-scan-input", "5350042100414");
+    await page.getByRole("button", { name: "Verify barcode" }).click();
+    await expect(page.locator("#scan-pane")).toContainText("Verified RUN-CARB-01");
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: `${RECEIPT_DIR}/mobile-360-wms-scan.png`, fullPage: false });
+  });
 });

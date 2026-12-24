@@ -1,10 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRightLeft, MapPin, Plus, Route, Truck } from "lucide-react";
+import Link from "next/link";
+import { ArrowRightLeft, MapPin, Plus, Route, ScanLine, Truck } from "lucide-react";
 import { ErpShell } from "@/components/ErpShell";
 import { useTrade } from "@/components/TradeProvider";
-import { CrudModal, DataGridToolbar, exportRowsToCsv } from "@/components/CrudTableControls";
+import { CrudModal } from "@/components/CrudTableControls";
+import { EnterpriseDataTable, type DataTableColumn } from "@/components/EnterpriseDataTable";
+import { GovErrorSummary, PageHeaderCard, ValidatedField, type FieldValidationError } from "@/components/FormControls";
 import { canRole } from "@/lib/auth/rbac";
 
 export default function WmsPage() {
@@ -12,97 +15,356 @@ export default function WmsPage() {
   const canWave = canRole(role, "wms:wave");
   const canPickPack = canRole(role, "wms:pick-pack");
   const canGradeReturns = canRole(role, "returns:grade");
-  const [note, setNote] = useState<string | null>(null);
-  const [pickSearch, setPickSearch] = useState("");
-  const [zoneFilter, setZoneFilter] = useState("ALL");
-  const [modalOpen, setModalOpen] = useState(false);
-  const [form, setForm] = useState({ orderId: "ORD-B2B-904", sku: "RUN-CARB-01", size: "EU 42", color: "Harbor Teal", qty: 4, warehouseBin: "HF-A01-02", zone: "A" as "A" | "B" | "C", aisle: 1, bay: 2 });
 
-  const picks = snap?.wavePreview.orderedPicks ?? [];
-  const filteredPicks = picks.filter((p) => {
-    const q = pickSearch.trim().toLowerCase();
-    const matchQ = !q || `${p.orderId} ${p.sku} ${p.warehouseBin} ${p.size}`.toLowerCase().includes(q);
-    const matchZ = zoneFilter === "ALL" || p.zone === zoneFilter;
-    return matchQ && matchZ;
+  const [note, setNote] = useState<string | null>(null);
+  const [noteTone, setNoteTone] = useState<"success" | "warning" | "danger">("success");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [form, setForm] = useState({
+    orderId: "ORD-B2B-904",
+    sku: "RUN-CARB-01",
+    size: "EU 42",
+    color: "Harbor Teal",
+    qty: 4,
+    warehouseBin: "HF-A01-02",
+    zone: "A" as "A" | "B" | "C",
+    aisle: 1,
+    bay: 2,
   });
 
+  // Mobile scan state
+  const [scanInput, setScanInput] = useState("");
+  const [scanResult, setScanResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [scanErrors, setScanErrors] = useState<FieldValidationError[]>([]);
+
+  const picks = snap?.wavePreview.orderedPicks ?? [];
+  const rmas = snap?.rmas ?? [];
+  const misSlottedCount = (snap?.slotting ?? []).filter((s) => s.misSlotted).length;
+
   const releaseWave = async () => {
-    await callApi("Complete pick list", "/api/v1/wms/waves", {
+    const res = await callApi("Release pick wave", "/api/v1/wms/waves", {
       method: "POST",
       body: { waveId: "WAVE-HF-2026-12A" },
     });
-    setNote("Pick list sent to warehouse floor. Fastest route saves 42% walking distance.");
+    if (!res.ok) {
+      setNoteTone("danger");
+      setNote(String(res.detail ?? "Could not release pick wave."));
+      return;
+    }
+    setNoteTone("success");
+    setNote("Pick wave released to Hal Far warehouse floor (serpentine route saves 42.2% walking distance).");
   };
 
-  const gradeReturn = async (grade: "GRADE_A_RESTOCK" | "GRADE_B_REFURBISH" | "GRADE_C_DEFECT_CLAIM", label: string) => {
-    const res = await callApi(label, "/api/v1/returns/grade", {
+  const gradeRmaRow = async (
+    rma: (typeof rmas)[number],
+    grade: "GRADE_A_RESTOCK" | "GRADE_B_REFURBISH" | "GRADE_C_DEFECT_CLAIM",
+    label: string,
+  ) => {
+    const res = await callApi(`${label} (${rma.id})`, "/api/v1/returns/grade", {
       method: "POST",
-      body: { rmaNumber: `RMA-${Date.now().toString().slice(-4)}`, grade, quantity: 2 },
+      body: {
+        rmaNumber: rma.id,
+        sku: rma.sku,
+        size: rma.size,
+        color: rma.color,
+        quantity: rma.quantity,
+        grade,
+      },
     });
+    if (!res.ok) {
+      setNoteTone("danger");
+      setNote(String(res.detail ?? "Return grading rejected."));
+      return;
+    }
     const d = res.decision as { summary?: string } | undefined;
-    setNote(d?.summary ?? `Return graded: ${label}.`);
+    setNoteTone("success");
+    setNote(d?.summary ?? `Graded ${rma.id}: ${label}.`);
   };
 
   const savePick = async (e: React.FormEvent) => {
     e.preventDefault();
-    await callApi("Save pick line", "/api/v1/records", {
+    const res = await callApi("Save pick line", "/api/v1/records", {
       method: "POST",
       body: { entity: "picks", data: { ...form, qty: Number(form.qty), aisle: Number(form.aisle), bay: Number(form.bay) } },
     });
+    if (!res.ok) {
+      setNoteTone("danger");
+      setNote(String(res.detail ?? "Could not save pick line."));
+      return;
+    }
+    setNoteTone("success");
     setNote(`Saved pick line ${form.orderId} (${form.sku}).`);
     setModalOpen(false);
   };
 
   const deletePick = async (orderId: string, sku: string) => {
-    await callApi("Delete pick line", "/api/v1/records", {
+    const res = await callApi("Delete pick line", "/api/v1/records", {
       method: "DELETE",
       body: { entity: "picks", data: { orderId, sku } },
     });
+    if (!res.ok) {
+      setNoteTone("danger");
+      setNote(String(res.detail ?? "Could not delete pick line."));
+      return;
+    }
+    setNoteTone("success");
     setNote(`Removed pick line ${orderId} (${sku}).`);
   };
 
-  const misSlottedCount = (snap?.slotting ?? []).filter((s) => s.misSlotted).length;
+  const handleBarcodeScan = (e: React.FormEvent) => {
+    e.preventDefault();
+    const code = scanInput.trim().toUpperCase();
+    setScanErrors([]);
+    if (code.length < 3) {
+      setScanErrors([
+        {
+          fieldId: "wms-scan-input",
+          label: "Barcode or bin",
+          what: "Scan value is too short.",
+          why: "Valid EAN-13, SKU, or shelf bin codes have at least 3 characters.",
+          fix: "Scan a barcode or enter e.g. 5350042100414, RUN-CARB-01, or HF-A01-02.",
+        },
+      ]);
+      setScanResult(null);
+      return;
+    }
+
+    const match = (snap?.inventory ?? []).find(
+      (v) =>
+        v.sku.toUpperCase() === code ||
+        v.warehouseBin.toUpperCase() === code ||
+        (v.ean13 ?? "").toUpperCase() === code,
+    );
+    if (!match) {
+      setScanResult({
+        ok: false,
+        message: `No matching SKU, EAN-13, or bin found for "${code}". Check the label and scan again.`,
+      });
+      return;
+    }
+    setScanResult({
+      ok: true,
+      message: `Verified ${match.sku} (${match.size} / ${match.color}) in bin ${match.warehouseBin}. Ready to pick (${match.available} available).`,
+    });
+  };
+
+  type PickRow = (typeof picks)[number];
+  const pickColumns: DataTableColumn<PickRow>[] = [
+    {
+      id: "order",
+      header: "Order",
+      sortable: true,
+      sortValue: (p) => p.orderId,
+      exportValue: (p) => p.orderId,
+      cell: (p) => <span className="num fw-semibold">{p.orderId}</span>,
+    },
+    {
+      id: "bin",
+      header: "Shelf bin",
+      sortable: true,
+      sortValue: (p) => `${p.zone}-${p.warehouseBin}`,
+      exportValue: (p) => `${p.warehouseBin} (${p.zone})`,
+      cell: (p) => <span className="num">{p.warehouseBin} ({p.zone})</span>,
+    },
+    {
+      id: "product",
+      header: "SKU / Size",
+      sortable: true,
+      sortValue: (p) => `${p.sku}-${p.size}`,
+      exportValue: (p) => `${p.sku} (${p.size})`,
+      cell: (p) => `${p.sku} (${p.size})`,
+    },
+    {
+      id: "qty",
+      header: "Qty",
+      align: "end",
+      sortable: true,
+      sortValue: (p) => p.qty,
+      exportValue: (p) => p.qty,
+      cell: (p) => <span className="fw-semibold">{p.qty}</span>,
+    },
+    ...(canPickPack
+      ? [
+          {
+            id: "actions",
+            header: "Actions",
+            align: "end" as const,
+            cell: (p: PickRow) => (
+              <div className="d-inline-flex gap-2">
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary btn-sm-table"
+                  onClick={() => {
+                    setForm({
+                      orderId: p.orderId,
+                      sku: p.sku,
+                      size: p.size,
+                      color: p.color,
+                      qty: p.qty,
+                      warehouseBin: p.warehouseBin,
+                      zone: p.zone === "B" || p.zone === "C" ? p.zone : "A",
+                      aisle: p.aisle,
+                      bay: p.bay,
+                    });
+                    setModalOpen(true);
+                  }}
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary btn-sm-table"
+                  disabled={loading}
+                  onClick={() => deletePick(p.orderId, p.sku)}
+                >
+                  Delete
+                </button>
+              </div>
+            ),
+          },
+        ]
+      : []),
+  ];
+
+  type RmaRow = (typeof rmas)[number];
+  const rmaColumns: DataTableColumn<RmaRow>[] = [
+    {
+      id: "id",
+      header: "RMA ID",
+      sortable: true,
+      sortValue: (r) => r.id,
+      exportValue: (r) => r.id,
+      cell: (r) => <span className="num fw-semibold">{r.id}</span>,
+    },
+    {
+      id: "orderId",
+      header: "Order",
+      sortable: true,
+      sortValue: (r) => r.orderId,
+      exportValue: (r) => r.orderId,
+      cell: (r) => (
+        <Link href={`/orders/${r.orderId}`} className="num text-decoration-none">
+          {r.orderId}
+        </Link>
+      ),
+    },
+    {
+      id: "sku",
+      header: "SKU / Size",
+      sortable: true,
+      sortValue: (r) => `${r.sku}-${r.size}`,
+      exportValue: (r) => `${r.sku} (${r.size})`,
+      cell: (r) => `${r.sku} (${r.size})`,
+    },
+    {
+      id: "qty",
+      header: "Qty",
+      align: "end",
+      sortable: true,
+      sortValue: (r) => r.quantity,
+      exportValue: (r) => r.quantity,
+      cell: (r) => r.quantity,
+    },
+    {
+      id: "status",
+      header: "Status",
+      sortable: true,
+      sortValue: (r) => r.status,
+      exportValue: (r) => r.status,
+      cell: (r) => (
+        <span className={`st-status ${r.status === "GRADED_CLOSED" ? "st-tone-teal" : "st-tone-amber"}`}>
+          {r.status.replaceAll("_", " ")}
+        </span>
+      ),
+    },
+    ...(canGradeReturns
+      ? [
+          {
+            id: "actions",
+            header: "Grade return",
+            align: "end" as const,
+            cell: (r: RmaRow) =>
+              r.status === "GRADED_CLOSED" ? (
+                <span className="small text-body-secondary">{r.grade ?? "Closed"}</span>
+              ) : (
+                <div className="d-inline-flex flex-wrap gap-1 justify-content-end">
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm-table"
+                    disabled={loading}
+                    onClick={() => gradeRmaRow(r, "GRADE_A_RESTOCK", "Grade A restock")}
+                  >
+                    Grade A
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm-table"
+                    disabled={loading}
+                    onClick={() => gradeRmaRow(r, "GRADE_B_REFURBISH", "Grade B outlet")}
+                  >
+                    Grade B
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm-table"
+                    disabled={loading}
+                    onClick={() => gradeRmaRow(r, "GRADE_C_DEFECT_CLAIM", "Grade C claim")}
+                  >
+                    Grade C
+                  </button>
+                </div>
+              ),
+          },
+        ]
+      : []),
+  ];
 
   return (
     <ErpShell breadcrumb="Picking & Returns">
-      <section className="card shadow-sm mb-3 st-band-compact" aria-label="Warehouse header">
-        <div className="row g-3 align-items-center">
-          <div className="col-lg-7">
-            <h1 className="mb-1">Warehouse Picking &amp; Returns</h1>
-            <p className="text-body-secondary mb-0">
-              Manage Hal Far pick waves in shortest walking order and grade customer returns fast.
-            </p>
-          </div>
-          <div className="col-lg-5 d-flex flex-wrap gap-2 justify-content-lg-end">
-            {canWave && (
-              <button type="button" className="btn btn-primary" disabled={loading} onClick={releaseWave}>
-                Send Pick List to Staff
-              </button>
-            )}
-            {canPickPack ? (
-              <button
-                type="button"
-                className="btn btn-outline-secondary"
-                disabled={loading}
-                onClick={() => {
-                  setForm({ orderId: `ORD-B2B-${Date.now().toString().slice(-3)}`, sku: "RUN-CARB-01", size: "EU 42", color: "Harbor Teal", qty: 4, warehouseBin: "HF-A01-02", zone: "A", aisle: 1, bay: 2 });
-                  setModalOpen(true);
-                }}
-              >
-                <Plus size={16} aria-hidden="true" />
-                <span>Add Pick Line</span>
-              </button>
-            ) : (
-              <span className="st-status st-tone-neutral align-self-center">
-                Read-Only Warehouse View ({role} role)
-              </span>
-            )}
-          </div>
-        </div>
-      </section>
+      <PageHeaderCard
+        title="Warehouse picking and returns"
+        description="Manage Hal Far pick waves, handheld barcode scan checks, and order-linked RMA grading."
+        primaryAction={
+          canWave ? (
+            <button type="button" className="btn btn-primary" disabled={loading} onClick={releaseWave}>
+              Release pick wave
+            </button>
+          ) : undefined
+        }
+        secondaryActions={
+          canPickPack ? (
+            <button
+              type="button"
+              className="btn btn-outline-secondary"
+              disabled={loading}
+              onClick={() => {
+                setForm({
+                  orderId: `ORD-B2B-${Date.now().toString().slice(-3)}`,
+                  sku: "RUN-CARB-01",
+                  size: "EU 42",
+                  color: "Harbor Teal",
+                  qty: 4,
+                  warehouseBin: "HF-A01-02",
+                  zone: "A",
+                  aisle: 1,
+                  bay: 2,
+                });
+                setModalOpen(true);
+              }}
+            >
+              <Plus size={16} aria-hidden="true" />
+              <span>Add pick line</span>
+            </button>
+          ) : (
+            <span className="st-status st-tone-neutral">Read-only view ({role} role)</span>
+          )
+        }
+      />
 
       {note && (
-        <div className="alert alert-success mb-3" role="status">
+        <div
+          className={`alert ${noteTone === "danger" ? "alert-danger" : noteTone === "warning" ? "alert-warning" : "alert-success"} mb-3`}
+          role="status"
+        >
           {note}
         </div>
       )}
@@ -111,7 +373,7 @@ export default function WmsPage() {
         <div className="col-sm-6 col-xl-3">
           <div className="st-kpi-card shadow-sm">
             <div>
-              <div className="small text-body-secondary mb-1">Wave Lines</div>
+              <div className="small text-body-secondary mb-1">Wave lines</div>
               <div className="fs-3 fw-bold num">{picks.length}</div>
               <div className="small text-body-secondary">Active picks</div>
             </div>
@@ -121,7 +383,7 @@ export default function WmsPage() {
         <div className="col-sm-6 col-xl-3">
           <div className="st-kpi-card shadow-sm">
             <div>
-              <div className="small text-body-secondary mb-1">Optimized Walk</div>
+              <div className="small text-body-secondary mb-1">Optimized walk</div>
               <div className="fs-3 fw-bold num">{snap?.wavePreview.estimatedTravelMetersSerpentine ?? 52}m</div>
               <div className="small text-body-secondary">Down from 90m</div>
             </div>
@@ -131,7 +393,7 @@ export default function WmsPage() {
         <div className="col-sm-6 col-xl-3">
           <div className="st-kpi-card shadow-sm">
             <div>
-              <div className="small text-body-secondary mb-1">Walking Saved</div>
+              <div className="small text-body-secondary mb-1">Walking saved</div>
               <div className="fs-3 fw-bold num">{snap?.wavePreview.travelReductionPct ?? 42.2}%</div>
               <div className="small text-body-secondary">Serpentine path</div>
             </div>
@@ -141,7 +403,7 @@ export default function WmsPage() {
         <div className="col-sm-6 col-xl-3">
           <div className="st-kpi-card shadow-sm">
             <div>
-              <div className="small text-body-secondary mb-1">Shelf Moves</div>
+              <div className="small text-body-secondary mb-1">Shelf moves</div>
               <div className="fs-3 fw-bold num">{misSlottedCount}</div>
               <div className="small text-body-secondary">Suggested swaps</div>
             </div>
@@ -155,12 +417,17 @@ export default function WmsPage() {
           <ul className="nav nav-tabs card-header-tabs" role="tablist">
             <li className="nav-item" role="presentation">
               <button className="nav-link active" id="wave-tab" data-bs-toggle="tab" data-bs-target="#wave-pane" type="button" role="tab" aria-controls="wave-pane" aria-selected="true">
-                Pick Wave Queue
+                Pick wave queue
+              </button>
+            </li>
+            <li className="nav-item" role="presentation">
+              <button className="nav-link" id="scan-tab" data-bs-toggle="tab" data-bs-target="#scan-pane" type="button" role="tab" aria-controls="scan-pane" aria-selected="false">
+                Mobile scan (360px)
               </button>
             </li>
             <li className="nav-item" role="presentation">
               <button className="nav-link" id="rma-tab" data-bs-toggle="tab" data-bs-target="#rma-pane" type="button" role="tab" aria-controls="rma-pane" aria-selected="false">
-                Returns &amp; Shelf Slotting
+                Order-linked returns ({rmas.length})
               </button>
             </li>
           </ul>
@@ -168,145 +435,138 @@ export default function WmsPage() {
 
         <div className="card-body st-band-workspace tab-content">
           <div className="tab-pane fade show active" id="wave-pane" role="tabpanel" aria-labelledby="wave-tab" tabIndex={0}>
-            <DataGridToolbar
-              searchId="pick-search"
+            <EnterpriseDataTable
+              idPrefix="wms-picks"
+              caption="Ordered warehouse pick wave queue"
+              rows={picks}
+              getRowId={(p) => `${p.orderId}-${p.sku}-${p.size}`}
+              columns={pickColumns}
               searchLabel="Search order or shelf bin"
-              searchValue={pickSearch}
-              onSearchChange={setPickSearch}
-              searchPlaceholder="Try HF-A01 or PAD"
+              searchPlaceholder="HF-A01 or RUN-CARB"
+              searchText={(p) => `${p.orderId} ${p.sku} ${p.warehouseBin} ${p.size}`}
+              exportFilename="sportstrade-pick-wave.csv"
+              initialSortId="bin"
               filters={[
                 {
-                  id: "pick-zone-filter",
+                  id: "zone",
                   label: "Zone",
-                  value: zoneFilter,
-                  onChange: setZoneFilter,
                   options: [
                     { value: "ALL", label: "All zones" },
                     { value: "A", label: "Zone A" },
                     { value: "B", label: "Zone B" },
                     { value: "C", label: "Zone C" },
                   ],
+                  predicate: (p, val) => p.zone === val,
                 },
               ]}
-              totalShowing={filteredPicks.length}
-              totalAll={picks.length}
-              onExportCsv={() =>
-                exportRowsToCsv(
-                  "sportstrade-pick-wave.csv",
-                  ["Order", "Shelf Bin", "Zone", "SKU", "Size", "Qty"],
-                  filteredPicks.map((p) => [p.orderId, p.warehouseBin, p.zone, p.sku, p.size, p.qty]),
-                )
-              }
             />
-            <div className="table-responsive border rounded">
-              <table className="table table-hover align-middle mb-0">
-                <caption className="visually-hidden">Ordered warehouse picks</caption>
-                <thead>
-                  <tr>
-                    <th scope="col" className="text-end">Step</th>
-                    <th scope="col">Order</th>
-                    <th scope="col">Shelf Bin</th>
-                    <th scope="col">Product</th>
-                    <th scope="col" className="text-end">Qty</th>
-                    <th scope="col" className="text-end">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredPicks.map((p, idx) => (
-                    <tr key={`${p.orderId}-${p.sku}`}>
-                      <td className="num text-end fw-semibold">{idx + 1}</td>
-                      <td className="num">{p.orderId}</td>
-                      <td className="num">{p.warehouseBin} ({p.zone})</td>
-                      <td>{p.sku} ({p.size})</td>
-                      <td className="num text-end fw-semibold">{p.qty}</td>
-                      <td className="text-end">
-                        {canPickPack ? (
-                          <div className="d-inline-flex gap-2">
-                            <button
-                              type="button"
-                              className="btn btn-outline-secondary btn-sm-table"
-                              onClick={() => {
-                                setForm({ orderId: p.orderId, sku: p.sku, size: p.size, color: p.color, qty: p.qty, warehouseBin: p.warehouseBin, zone: (p.zone === "B" || p.zone === "C" ? p.zone : "A"), aisle: p.aisle, bay: p.bay });
-                                setModalOpen(true);
-                              }}
-                            >
-                              Edit
-                            </button>
-                            <button type="button" className="btn btn-outline-secondary btn-sm-table" disabled={loading} onClick={() => deletePick(p.orderId, p.sku)}>
-                              Delete
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="small text-body-secondary">View only</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
           </div>
 
-          <div className="tab-pane fade" id="rma-pane" role="tabpanel" aria-labelledby="rma-tab" tabIndex={0}>
-            <div className="row g-4">
-              <div className="col-lg-5">
-                <h2 className="mb-1">Grade a Customer Return</h2>
+          <div className="tab-pane fade" id="scan-pane" role="tabpanel" aria-labelledby="scan-tab" tabIndex={0}>
+            <div className="row g-3 align-items-start">
+              <div className="col-12 col-lg-6">
+                <h2 className="h5 mb-2 d-flex align-items-center gap-2">
+                  <ScanLine size={18} aria-hidden="true" />
+                  <span>Handheld barcode verification</span>
+                </h2>
                 <p className="small text-body-secondary mb-3">
-                  Pick the condition of returned items. Stock updates right away.
+                  Optimized for 360px mobile scanners. Scan or enter an EAN-13 barcode, SKU, or Hal Far bin code.
                 </p>
-                {canGradeReturns ? (
-                  <div className="d-grid gap-2">
-                    <button type="button" className="btn btn-outline-secondary justify-content-start" disabled={loading} onClick={() => gradeReturn("GRADE_A_RESTOCK", "Like New Return")}>
-                      Like New: Put Back on Shelf
+
+                <GovErrorSummary errors={scanErrors} />
+
+                <form onSubmit={handleBarcodeScan} className="mb-3">
+                  <ValidatedField
+                    id="wms-scan-input"
+                    label="Barcode, SKU, or bin code"
+                    hint="Example: 5350042100414 or HF-A01-02"
+                    error={scanErrors[0] ?? null}
+                  >
+                    <input
+                      id="wms-scan-input"
+                      type="text"
+                      className={`form-control num ${scanErrors.length ? "is-invalid" : ""}`}
+                      aria-invalid={scanErrors.length > 0}
+                      value={scanInput}
+                      onChange={(e) => setScanInput(e.target.value)}
+                      placeholder="Scan or type code"
+                    />
+                  </ValidatedField>
+                  <div className="d-flex flex-wrap gap-2 mt-3">
+                    <button type="submit" className="btn btn-primary">
+                      Verify barcode
                     </button>
-                    <button type="button" className="btn btn-outline-secondary justify-content-start" disabled={loading} onClick={() => gradeReturn("GRADE_B_REFURBISH", "Open Box Return")}>
-                      Open Box: Clean &amp; Sell in Outlet (-25%)
-                    </button>
-                    <button type="button" className="btn btn-outline-secondary justify-content-start" disabled={loading} onClick={() => gradeReturn("GRADE_C_DEFECT_CLAIM", "Factory Fault Return")}>
-                      Factory Fault: Claim Supplier Refund
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary"
+                      onClick={() => setScanInput("5350042100414")}
+                    >
+                      Use sample EAN-13
                     </button>
                   </div>
-                ) : (
-                  <div className="alert alert-secondary small mb-0" role="note">
-                    Return grading requires Warehouse Staff or Manager role.
+                </form>
+
+                {scanResult && (
+                  <div
+                    className={`alert ${scanResult.ok ? "alert-success" : "alert-danger"} small`}
+                    role="status"
+                  >
+                    {scanResult.message}
                   </div>
                 )}
               </div>
-              <div className="col-lg-7">
-                <h2 className="mb-1">Shelf Placement Tips</h2>
-                <p className="small text-body-secondary mb-3">Keep fast-selling gear near the packing table.</p>
-                <div className="table-responsive border rounded">
-                  <table className="table table-hover align-middle mb-0">
-                    <caption className="visually-hidden">Suggested shelf moves</caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">Item</th>
-                        <th scope="col" className="text-end">Picks / Mo</th>
-                        <th scope="col">Zone</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(snap?.slotting ?? []).map((s) => (
-                        <tr key={`${s.sku}-${s.size}`}>
-                          <td>{s.sku} ({s.size})</td>
-                          <td className="num text-end">{s.monthlyPicks}</td>
-                          <td>
-                            <span className={`st-status ${s.misSlotted ? "st-tone-amber" : "st-tone-teal"}`}>
-                              {s.misSlotted ? `Move to ${s.recommendedZone}` : `Zone ${s.currentZone} OK`}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+
+              <div className="col-12 col-lg-6">
+                <div className="border rounded p-3 bg-white text-center">
+                  <div className="small fw-semibold text-dark mb-2">Sample EAN-13 Bin Label (RUN-CARB-01 / EU 41)</div>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/api/v1/barcodes?type=ean13&value=5350042100414"
+                    alt="EAN-13 barcode 5350042100414"
+                    className="img-fluid"
+                    style={{ maxHeight: "92px" }}
+                  />
                 </div>
               </div>
             </div>
           </div>
+
+          <div className="tab-pane fade" id="rma-pane" role="tabpanel" aria-labelledby="rma-tab" tabIndex={0}>
+            <p className="small text-body-secondary mb-3">
+              Every return is linked to a shipped order with quantity caps. To open a new return, open any shipped order in{" "}
+              <Link href="/orders">Orders and invoicing</Link>.
+            </p>
+            <EnterpriseDataTable
+              idPrefix="wms-rma"
+              caption="Order-linked RMA queue"
+              rows={rmas}
+              getRowId={(r) => r.id}
+              columns={rmaColumns}
+              searchLabel="Search RMA or order"
+              searchPlaceholder="RMA-2026 or OMN-2026"
+              searchText={(r) => `${r.id} ${r.orderId} ${r.sku} ${r.reason}`}
+              exportFilename="sportstrade-rmas.csv"
+              initialSortId="id"
+              initialSortDir="desc"
+              filters={[
+                {
+                  id: "status",
+                  label: "Status",
+                  options: [
+                    { value: "ALL", label: "All statuses" },
+                    { value: "REQUESTED", label: "Requested" },
+                    { value: "RECEIVED", label: "Received" },
+                    { value: "GRADED_CLOSED", label: "Graded closed" },
+                  ],
+                  predicate: (r, val) => r.status === val,
+                },
+              ]}
+            />
+          </div>
         </div>
       </section>
 
-      <CrudModal open={modalOpen} title={`Save Pick Line ${form.orderId}`} onClose={() => setModalOpen(false)}>
+      <CrudModal open={modalOpen} title={`Save pick line ${form.orderId}`} onClose={() => setModalOpen(false)}>
         <form onSubmit={savePick}>
           <div className="row g-3">
             <div className="col-md-6">
@@ -314,11 +574,11 @@ export default function WmsPage() {
               <input id="pk-order" className="form-control" required value={form.orderId} onChange={(e) => setForm({ ...form, orderId: e.target.value })} />
             </div>
             <div className="col-md-6">
-              <label htmlFor="pk-sku" className="form-label small fw-semibold">SKU Code</label>
+              <label htmlFor="pk-sku" className="form-label small fw-semibold">SKU code</label>
               <input id="pk-sku" className="form-control" required value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} />
             </div>
             <div className="col-md-4">
-              <label htmlFor="pk-bin" className="form-label small fw-semibold">Shelf Bin</label>
+              <label htmlFor="pk-bin" className="form-label small fw-semibold">Shelf bin</label>
               <input id="pk-bin" className="form-control" required value={form.warehouseBin} onChange={(e) => setForm({ ...form, warehouseBin: e.target.value })} />
             </div>
             <div className="col-md-4">
@@ -330,13 +590,13 @@ export default function WmsPage() {
               </select>
             </div>
             <div className="col-md-4">
-              <label htmlFor="pk-qty" className="form-label small fw-semibold">Qty</label>
-              <input id="pk-qty" type="number" min={1} className="form-control" value={form.qty} onChange={(e) => setForm({ ...form, qty: Number(e.target.value) })} />
+              <label htmlFor="pk-qty" className="form-label small fw-semibold">Quantity</label>
+              <input id="pk-qty" type="number" min={1} step={1} className="form-control num" value={form.qty} onChange={(e) => setForm({ ...form, qty: Number(e.target.value) })} />
             </div>
           </div>
           <div className="d-flex justify-content-end gap-2 mt-4">
             <button type="button" className="btn btn-outline-secondary" onClick={() => setModalOpen(false)}>Cancel</button>
-            <button type="submit" className="btn btn-primary" disabled={loading}>Save Pick Line</button>
+            <button type="submit" className="btn btn-primary" disabled={loading}>Save pick line</button>
           </div>
         </form>
       </CrudModal>

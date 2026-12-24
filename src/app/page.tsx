@@ -74,10 +74,10 @@ export default function HomePage() {
           </div>
           <div className="col-lg-4 d-flex flex-wrap gap-2 justify-content-lg-end">
             <button type="button" className="btn btn-primary" disabled={loading} onClick={checkLog}>
-              Get Started: Check Activity Log
+              Verify audit chain
             </button>
             <Link href="/case-studies" className="btn btn-outline-secondary">
-              Watch 90s Video Guide
+              View tour video
             </Link>
           </div>
         </div>

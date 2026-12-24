@@ -1501,6 +1501,7 @@ export function transitionOmnichannelOrder(
   actorRole: string,
   orderId: string,
   event: OrderLifecycleEvent,
+  meta?: { boxCount?: number; weightKg?: number; carrier?: string; trackingNo?: string },
 ) {
   const s = getTradeState();
   const order = s.orders.find((o) => o.id === orderId);
@@ -1515,35 +1516,147 @@ export function transitionOmnichannelOrder(
   pushUndoCheckpoint(`Transition ${orderId} to ${result.nextState}`);
   order.status = result.nextState;
   const ts = nowUtc();
+  const safeActor: "admin" | "buyer" | "retailer" | "warehouse" =
+    actorRole === "buyer" || actorRole === "retailer" || actorRole === "warehouse" ? actorRole : "admin";
+
+  if (result.nextState === "PICKING") {
+    for (const l of order.lines) {
+      const v = findVariantCaseInsensitive(s.variants, l.sku, l.size, l.color);
+      if (v) {
+        try {
+          appendLedgerEvent(s.variants, s.ledgerEvents, {
+            idempotencyKey: `ord-alloc-${orderId}-${l.sku}-${l.size}`,
+            eventType: "RESERVATION_ALLOCATED",
+            sku: v.sku,
+            size: v.size,
+            color: v.color,
+            warehouseBin: v.warehouseBin,
+            quantityDelta: 0,
+            reservedDelta: -l.quantity,
+            allocatedDelta: l.quantity,
+            referenceId: orderId,
+            actorRole: safeActor,
+            occurredAtUtc: ts,
+          });
+        } catch {
+          // If already allocated or insufficient reserved bucket, preserve non-negative invariant
+        }
+      }
+    }
+  }
+
+  if (result.nextState === "PACKED") {
+    order.packedAtUtc = ts;
+    order.packedBoxCount = Math.max(1, Math.floor(Number(meta?.boxCount ?? 1)));
+    order.packedWeightKg = Math.max(0.1, Math.round(Number(meta?.weightKg ?? 1.5) * 10) / 10);
+    order.sscc18 = `053500420000${orderId.replace(/\D/g, "").slice(-6).padStart(6, "0")}`;
+    order.pickedLineKeys = order.lines.map((l) => `${l.sku}|${l.size}|${l.color}`);
+  }
 
   if (result.nextState === "INVOICED" && !order.invoiceNo) {
     order.invoiceNo = `INV-MT-2026-${Math.floor(1002 + Math.random() * 899)}`;
   }
 
+  if (result.nextState === "PAID") {
+    order.paymentStatus = "PAID";
+    order.paidAtUtc = ts;
+  }
+
   if (result.nextState === "SHIPPED") {
+    order.carrier = (meta?.carrier?.trim() || order.carrier || "DHL Express MT");
+    order.trackingNo = (meta?.trackingNo?.trim() || order.trackingNo || `DHL-MT-${Date.now().toString().slice(-6)}`);
+    order.shippedAtUtc = ts;
     for (const l of order.lines) {
-      const v = s.variants.find((x) => x.sku === l.sku && x.size === l.size && x.color === l.color);
+      const v = findVariantCaseInsensitive(s.variants, l.sku, l.size, l.color);
       if (v) {
+        const proj = projectInventory(s.variants, s.ledgerEvents).find(
+          (p) => p.sku === v.sku && p.size === v.size && p.color === v.color,
+        );
+        const useAllocated = (proj?.allocated ?? 0) >= l.quantity;
         appendLedgerEvent(s.variants, s.ledgerEvents, {
           idempotencyKey: `ord-ship-${orderId}-${l.sku}-${l.size}`,
           eventType: "ORDER_SHIPPED",
-          sku: l.sku,
-          size: l.size,
-          color: l.color,
+          sku: v.sku,
+          size: v.size,
+          color: v.color,
           warehouseBin: v.warehouseBin,
           quantityDelta: -l.quantity,
-          reservedDelta: -l.quantity,
-          allocatedDelta: 0,
+          reservedDelta: useAllocated ? 0 : -Math.min(proj?.reserved ?? 0, l.quantity),
+          allocatedDelta: useAllocated ? -l.quantity : 0,
           referenceId: orderId,
-          actorRole: (actorRole === "buyer" || actorRole === "retailer" || actorRole === "warehouse" ? actorRole : "admin"),
+          actorRole: safeActor,
           occurredAtUtc: ts,
         });
       }
     }
   }
 
-  appendAuditEntry(s.auditChain, actorRole, `ORDER_${result.nextState}`, orderId, { event: event.type, invoiceNo: order.invoiceNo }, ts);
+  appendAuditEntry(s.auditChain, actorRole, `ORDER_${result.nextState}`, orderId, { event: event.type, invoiceNo: order.invoiceNo, trackingNo: order.trackingNo }, ts);
   return { ok: true as const, order };
+}
+
+export function createOrderRma(
+  actorRole: string,
+  input: {
+    orderId: string;
+    sku: string;
+    size: string;
+    color: string;
+    quantity: number;
+    reason: string;
+  },
+): RmaRecord {
+  const s = getTradeState();
+  const order = s.orders.find((o) => o.id === input.orderId);
+  if (!order) {
+    throw new TradeProblemError("ST-4004", 404, "ORDER_NOT_FOUND", `Order "${input.orderId}" not found.`);
+  }
+  if (!["SHIPPED", "INVOICED", "PAID", "RMA_RETURNED"].includes(order.status)) {
+    throw new TradeProblemError(
+      "ST-4002",
+      422,
+      "ORDER_NOT_SHIPPED",
+      `Cannot open RMA for order ${order.id} while status is "${order.status}". Ship the order first.`,
+    );
+  }
+  const line = order.lines.find(
+    (l) =>
+      l.sku.toUpperCase() === input.sku.trim().toUpperCase() &&
+      l.size.toUpperCase() === input.size.trim().toUpperCase() &&
+      l.color.toLowerCase() === input.color.trim().toLowerCase(),
+  );
+  if (!line) {
+    throw new TradeProblemError(
+      "ST-4002",
+      422,
+      "LINE_NOT_IN_ORDER",
+      `SKU ${input.sku} (${input.size} / ${input.color}) is not on order ${order.id}.`,
+    );
+  }
+  const existingReturned = s.rmas
+    .filter((r) => r.orderId === order.id && r.sku === line.sku && r.size === line.size && r.color === line.color)
+    .reduce((sum, r) => sum + r.quantity, 0);
+  const remainingReturnable = line.quantity - existingReturned;
+  const qty = assertPositiveIntQuantity(input.quantity, "quantity", remainingReturnable);
+  const reason = input.reason.trim();
+  if (reason.length < 4) {
+    throw new TradeProblemError("ST-4002", 422, "VALIDATION_FAILED", "Return reason must be at least 4 characters.");
+  }
+
+  const rma: RmaRecord = {
+    id: `RMA-2026-${Math.floor(810 + s.rmas.length + Math.random() * 90)}`,
+    orderId: order.id,
+    sku: line.sku,
+    size: line.size,
+    color: line.color,
+    quantity: qty,
+    reason,
+    status: "RECEIVED",
+    createdAtUtc: nowUtc(),
+  };
+  s.rmas.unshift(rma);
+  appendAuditEntry(s.auditChain, actorRole, "RMA_REQUESTED", rma.id, { orderId: order.id, sku: line.sku, qty });
+  return rma;
 }
 
 export function creditOutletRefurbPool(qty: number) {

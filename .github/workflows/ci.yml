@@ -22,3 +22,10 @@ jobs:
       - run: npm run grade:redteam
       - run: npm run check:credibility
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npx next start -p 3135 -H 127.0.0.1 &
+          SERVER_PID=$!
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:3135 >/dev/null && break; sleep 1; done
+          E2E_BASE_URL=http://127.0.0.1:3135 npm run test:e2e
+          kill $SERVER_PID
