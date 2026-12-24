@@ -1,20 +1,13 @@
 import { NextResponse } from "next/server";
-import { evaluateUsabilityReport } from "@/lib/domain/usabilityEngine";
+import { evaluateRedTeamAudit } from "@/lib/domain/usabilityEngine";
+import { getTradeState } from "@/lib/store/tradeStore";
 
 export async function GET() {
-  const report = evaluateUsabilityReport({
-    hasUndo: true,
-    hasCommandPalette: true,
-    hasUrlState: true,
-  });
+  const report = await evaluateRedTeamAudit(getTradeState());
   return NextResponse.json({ ok: true, report });
 }
 
 export async function POST() {
-  const report = evaluateUsabilityReport({
-    hasUndo: true,
-    hasCommandPalette: true,
-    hasUrlState: true,
-  });
+  const report = await evaluateRedTeamAudit(getTradeState());
   return NextResponse.json({ ok: true, report });
 }

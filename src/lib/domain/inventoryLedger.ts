@@ -29,6 +29,8 @@ export interface LedgerEvent {
   occurredAtUtc: string;
 }
 
+export type WarehouseLocationId = "LOC-HAL-FAR" | "LOC-SLIEMA-RET" | "LOC-OUTLET-QA";
+
 export interface VariantStockProjection {
   sku: string;
   title: string;
@@ -40,6 +42,12 @@ export interface VariantStockProjection {
   abcZone: "A" | "B" | "C";
   unitLandedCostEur: string;
   msrpExVatEur: string;
+  locationId?: WarehouseLocationId;
+  ean13?: string;
+  wholesaleListEur?: string;
+  supplierCode?: string;
+  reorderPoint?: number;
+  moq?: number;
   onHand: number;
   reserved: number;
   allocated: number;
@@ -57,6 +65,12 @@ export interface VariantKeyMeta {
   abcZone: "A" | "B" | "C";
   unitLandedCostEur: string;
   msrpExVatEur: string;
+  locationId?: WarehouseLocationId;
+  ean13?: string;
+  wholesaleListEur?: string;
+  supplierCode?: string;
+  reorderPoint?: number;
+  moq?: number;
 }
 
 export function variantKey(sku: string, size: string, color: string): string {
@@ -134,6 +148,15 @@ export function appendLedgerEvent(
       400,
       "MISSING_IDEMPOTENCY_KEY",
       "A non-empty Idempotency-Key header (min 4 chars) is required.",
+    );
+  }
+
+  if (!Number.isInteger(input.quantityDelta) || !Number.isInteger(input.reservedDelta ?? 0) || !Number.isInteger(input.allocatedDelta ?? 0)) {
+    throw new TradeProblemError(
+      "ST-1001",
+      422,
+      "INVALID_QUANTITY",
+      `Ledger deltas must be whole integers for ${input.sku}.`,
     );
   }
 

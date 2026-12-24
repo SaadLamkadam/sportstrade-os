@@ -1,11 +1,22 @@
 import { Engine } from "json-rules-engine";
+import { computePriceWaterfall } from "./b2bCreditPricing";
+import { assertPositiveIntQuantity } from "./errors";
 import { Money } from "./money";
 
 export type ShopChannelType = "B2C_WEB" | "CLUB_MICROSHOP" | "OUTLET_POS" | "B2B_PORTAL";
 
+export interface PolicyLineInput {
+  sku?: string;
+  unitMsrpEur: string;
+  wholesaleListEur?: string;
+  unitLandedCostEur: string;
+  quantity: number;
+}
+
 export interface PolicyEvaluationInput {
   channel: ShopChannelType;
   unitMsrpEur: string;
+  wholesaleListEur?: string;
   unitLandedCostEur: string;
   quantity: number;
   shopDiscountPct: number;
@@ -14,6 +25,7 @@ export interface PolicyEvaluationInput {
   riskSignal: "standard" | "bot" | "overdue_b2b";
   overdue60dPlusEur: number;
   guardrailsEnabled: boolean;
+  lines?: PolicyLineInput[];
 }
 
 export interface PolicyEvaluationResult {
@@ -30,14 +42,54 @@ export interface PolicyEvaluationResult {
 export async function evaluateShopOrderPolicy(
   input: PolicyEvaluationInput,
 ): Promise<PolicyEvaluationResult> {
-  const msrp = Money.parse(input.unitMsrpEur);
-  const cost = Money.parse(input.unitLandedCostEur);
-  const discountFactor = Math.max(0, Math.min(0.8, input.shopDiscountPct / 100));
-  const unitPrice = msrp.mulRate(1 - discountFactor);
-  const subtotal = unitPrice.mulInt(input.quantity);
+  const evalLines: PolicyLineInput[] =
+    input.lines && input.lines.length > 0
+      ? input.lines
+      : [
+          {
+            unitMsrpEur: input.unitMsrpEur,
+            wholesaleListEur: input.wholesaleListEur,
+            unitLandedCostEur: input.unitLandedCostEur,
+            quantity: input.quantity,
+          },
+        ];
+
+  let subtotal = Money.zero();
+  let cogs = Money.zero();
+  let firstUnitPrice = Money.zero();
+
+  for (let i = 0; i < evalLines.length; i++) {
+    const line = evalLines[i];
+    const qty = assertPositiveIntQuantity(line.quantity, `lines[${i}].quantity`);
+    const msrp = Money.parse(line.unitMsrpEur);
+    const cost = Money.parse(line.unitLandedCostEur);
+
+    let unitPrice: Money;
+    if (input.channel === "B2B_PORTAL") {
+      const wholesaleList =
+        line.wholesaleListEur ?? msrp.mulRate("0.6443").toFixed2();
+      const wf = computePriceWaterfall({
+        msrpExVatEur: msrp.toFixed2(),
+        wholesaleListEur: wholesaleList,
+        unitLandedCostEur: cost.toFixed2(),
+        volumeDiscountRate: (Math.max(0, Math.min(60, input.shopDiscountPct)) / 100).toFixed(4),
+        earlySettlementRebateRate: "0.02",
+        coopMarketingAllowanceRate: "0.03",
+        freightSubsidyEur: "2.50",
+      });
+      unitPrice = Money.parse(wf.pocketPriceEur);
+    } else {
+      const discountFactor = Math.max(0, Math.min(0.8, input.shopDiscountPct / 100));
+      unitPrice = msrp.mulRate(1 - discountFactor);
+    }
+
+    if (i === 0) firstUnitPrice = unitPrice;
+    subtotal = subtotal.add(unitPrice.mulInt(qty));
+    cogs = cogs.add(cost.mulInt(qty));
+  }
+
   const vat = subtotal.mulRate(input.vatRatePct / 100);
   const total = subtotal.add(vat);
-  const cogs = cost.mulInt(input.quantity);
   const marginEur = subtotal.sub(cogs);
   const pocketMarginPct =
     subtotal.toNumber() > 0
@@ -112,7 +164,7 @@ export async function evaluateShopOrderPolicy(
 
   return {
     decision,
-    unitPriceExVatEur: unitPrice.toFixed(2),
+    unitPriceExVatEur: firstUnitPrice.toFixed(2),
     subtotalExVatEur: subtotal.toFixed(2),
     vatEur: vat.toFixed(2),
     totalIncVatEur: total.toFixed(2),

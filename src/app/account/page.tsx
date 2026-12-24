@@ -6,15 +6,15 @@ import { ErpShell } from "@/components/ErpShell";
 
 export default function AccountPage() {
   return (
-    <ErpShell breadcrumb="Account / Security & Entitlements" showReceipt={false}>
-      <div className="bs-panel panel-primary" style={{ maxWidth: "42rem" }}>
-        <div className="bs-panel-heading">
-          <span>Account &amp; Security</span>
-          <span className="bs-label label-success">GDPR SAFE</span>
-        </div>
-        <div className="bs-panel-body">
-          <SaasAccountSecurityCard client={sportstradeClient} />
-        </div>
+    <ErpShell breadcrumb="Account & Security" showReceipt={false}>
+      <section className="card shadow-sm mb-3 st-band-compact" aria-label="Account header">
+        <h1 className="mb-1">Account &amp; Security</h1>
+        <p className="text-body-secondary mb-0">
+          Manage your session, security settings, and data export options.
+        </p>
+      </section>
+      <div className="card shadow-sm st-band-workspace" style={{ maxWidth: "44rem" }}>
+        <SaasAccountSecurityCard client={sportstradeClient} />
       </div>
     </ErpShell>
   );

@@ -52,6 +52,30 @@ export function nowUtc(): string {
   return new Date().toISOString();
 }
 
+export function assertPositiveIntQuantity(
+  val: unknown,
+  fieldName = "quantity",
+  maxAllowed?: number,
+): number {
+  if (typeof val !== "number" || !Number.isFinite(val) || !Number.isInteger(val) || val <= 0) {
+    throw new TradeProblemError(
+      "ST-1001",
+      422,
+      "INVALID_QUANTITY",
+      `Field "${fieldName}" must be a positive whole integer (received ${String(val)}).`,
+    );
+  }
+  if (maxAllowed !== undefined && val > maxAllowed) {
+    throw new TradeProblemError(
+      "ST-1002",
+      422,
+      "INSUFFICIENT_AVAILABLE_STOCK",
+      `Requested ${val} for "${fieldName}" exceeds available stock (${maxAllowed}).`,
+    );
+  }
+  return val;
+}
+
 export const ERROR_CATALOG = [
   { code: "ST-1001", status: 422, name: "INVALID_QUANTITY", meaning: "Ledger delta or order quantity violates integer bounds." },
   { code: "ST-1002", status: 422, name: "INSUFFICIENT_AVAILABLE_STOCK", meaning: "Reservation or allocation exceeds available SKU-size-color stock." },

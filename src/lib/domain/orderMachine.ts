@@ -6,8 +6,10 @@ export type OrderLifecycleState =
   | "HOLD_REVIEW"
   | "CONFIRMED"
   | "PICKING"
+  | "PACKED"
   | "SHIPPED"
   | "INVOICED"
+  | "PAID"
   | "RMA_RETURNED"
   | "CANCELLED";
 
@@ -15,11 +17,18 @@ export type OrderLifecycleEvent =
   | { type: "APPROVE_ORDER" }
   | { type: "HOLD_ORDER" }
   | { type: "ASSIGN_WAVE" }
-  | { type: "SHIP_WAVE" }
+  | { type: "PACK_ORDER" }
+  | { type: "SHIP_ORDER" }
   | { type: "ISSUE_INVOICE" }
+  | { type: "RECORD_PAYMENT" }
   | { type: "LOG_RETURN" }
   | { type: "CANCEL_ORDER" };
 
+/**
+ * Strict physical fulfillment statechart:
+ * CONFIRMED and PICKING cannot skip directly to SHIPPED.
+ * Every order must traverse CONFIRMED -> PICKING -> PACKED -> SHIPPED.
+ */
 export const orderLifecycleMachine = createMachine({
   id: "omnichannelOrder",
   initial: "QUOTED",
@@ -40,14 +49,18 @@ export const orderLifecycleMachine = createMachine({
     CONFIRMED: {
       on: {
         ASSIGN_WAVE: "PICKING",
-        SHIP_WAVE: "SHIPPED",
         CANCEL_ORDER: "CANCELLED",
       },
     },
     PICKING: {
       on: {
-        SHIP_WAVE: "SHIPPED",
+        PACK_ORDER: "PACKED",
         CANCEL_ORDER: "CANCELLED",
+      },
+    },
+    PACKED: {
+      on: {
+        SHIP_ORDER: "SHIPPED",
       },
     },
     SHIPPED: {
@@ -57,6 +70,12 @@ export const orderLifecycleMachine = createMachine({
       },
     },
     INVOICED: {
+      on: {
+        RECORD_PAYMENT: "PAID",
+        LOG_RETURN: "RMA_RETURNED",
+      },
+    },
+    PAID: {
       on: {
         LOG_RETURN: "RMA_RETURNED",
       },

@@ -29,7 +29,7 @@ import {
   type FeatureFlag,
   type TraceSpan,
 } from "@/lib/domain/auditObservabilityFlags";
-import { nowUtc } from "@/lib/domain/errors";
+import { nowUtc, assertPositiveIntQuantity } from "@/lib/domain/errors";
 import { transitionOrderState, type OrderLifecycleEvent, type OrderLifecycleState } from "@/lib/domain/orderMachine";
 import { evaluateShopOrderPolicy, type ShopChannelType } from "@/lib/domain/policyRulesEngine";
 
@@ -1034,9 +1034,26 @@ export async function checkoutShopOrder(
   if (!shop) {
     return { ok: false as const, code: "ST-4004", detail: "Shop not found." };
   }
-  const activeLines = input.lines.filter((l) => l.quantity > 0);
+  const activeLines = input.lines.filter((l) => l.quantity !== 0);
   if (activeLines.length === 0) {
     return { ok: false as const, code: "ST-4002", detail: "Select at least one size quantity." };
+  }
+
+  // Strict server-side validation: block negative, fractional, NaN, and overstock (e.g. 9999)
+  const projections = projectInventory(s.variants, s.ledgerEvents);
+  for (const l of activeLines) {
+    try {
+      const proj = projections.find(
+        (p) => p.sku === l.sku && p.size === l.size && p.color === l.color,
+      );
+      assertPositiveIntQuantity(l.quantity, `${l.sku} (${l.size})`, proj?.available);
+    } catch (err) {
+      return {
+        ok: false as const,
+        code: err instanceof Error && err.message.includes("ST-1002") ? "ST-1002" : "ST-1001",
+        detail: err instanceof Error ? err.message : "Invalid quantity.",
+      };
+    }
   }
 
   pushUndoCheckpoint(`Checkout ${shop.slug}`);
@@ -1047,6 +1064,7 @@ export async function checkoutShopOrder(
   const policy = await evaluateShopOrderPolicy({
     channel: shop.channel,
     unitMsrpEur: firstVar?.msrpExVatEur ?? "149.00",
+    wholesaleListEur: firstVar?.wholesaleListEur,
     unitLandedCostEur: firstVar?.unitLandedCostEur ?? "58.40",
     quantity: totalQty,
     shopDiscountPct: shop.discountPct,
@@ -1055,6 +1073,16 @@ export async function checkoutShopOrder(
     riskSignal: input.riskSignal,
     overdue60dPlusEur: input.riskSignal === "overdue_b2b" ? 4200 : 0,
     guardrailsEnabled: true,
+    lines: activeLines.map((l) => {
+      const v = s.variants.find((x) => x.sku === l.sku && x.size === l.size) ?? firstVar;
+      return {
+        sku: l.sku,
+        unitMsrpEur: v?.msrpExVatEur ?? "149.00",
+        wholesaleListEur: v?.wholesaleListEur,
+        unitLandedCostEur: v?.unitLandedCostEur ?? "58.40",
+        quantity: l.quantity,
+      };
+    }),
   });
 
   if (policy.decision === "REJECT") {

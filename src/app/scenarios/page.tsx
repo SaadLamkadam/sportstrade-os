@@ -220,9 +220,23 @@ export default function ScenariosPage() {
                     <tr><td>Bad Debt Exposure</td><td className="num text-end">EUR {report.naiveBaseline.badDebtLossEur}</td><td className="num text-end">EUR {report.guardrailsOn.badDebtLossEur}</td></tr>
                     <tr><td>Fraud Chargeback Loss</td><td className="num text-end">EUR {report.naiveBaseline.fraudChargebackLossEur}</td><td className="num text-end">EUR {report.guardrailsOn.fraudChargebackLossEur}</td></tr>
                     <tr><td>Outlet Grade B Recovery</td><td className="num text-end">EUR {report.naiveBaseline.outletRecoveryEur}</td><td className="num text-end">EUR {report.guardrailsOn.outletRecoveryEur}</td></tr>
+                    <tr><td>Grade B Refurbishment Cost</td><td className="num text-end">EUR {report.naiveBaseline.refurbCostEur}</td><td className="num text-end">EUR {report.guardrailsOn.refurbCostEur}</td></tr>
+                    <tr><td>Forfeited Hold Margin (Opp. Cost)</td><td className="num text-end">EUR {report.naiveBaseline.forfeitedGrossMarginEur}</td><td className="num text-end">EUR {report.guardrailsOn.forfeitedGrossMarginEur}</td></tr>
                     <tr className="table-light"><td className="fw-bold">Net Realized Profit</td><td className="num text-end fw-bold">EUR {report.naiveBaseline.netRealizedProfitEur}</td><td className="num text-end fw-bold">EUR {report.guardrailsOn.netRealizedProfitEur}</td></tr>
                   </tbody>
                 </table>
+              </div>
+            )}
+
+            {report?.redTeamProbes && (
+              <div className="border rounded p-3 bg-body-tertiary">
+                <div className="small fw-semibold mb-2">Scenario Red-Team Probes</div>
+                <div className="d-flex flex-wrap gap-2">
+                  <span className="st-status st-tone-teal">Overstock 9999 Blocked: {report.redTeamProbes.overstock9999AttackBlocked ? "PASS" : "FAIL"}</span>
+                  <span className="st-status st-tone-teal">Bad Qty Rejected: {report.redTeamProbes.negativeOrFractionalRejected ? "PASS" : "FAIL"}</span>
+                  <span className="st-status st-tone-teal">4-Bucket Conserved: {report.redTeamProbes.ledgerFourBucketConserved ? "PASS" : "FAIL"}</span>
+                  <span className="st-status st-tone-teal">Exact Decimal P&amp;L: {report.redTeamProbes.exactDecimalPnlConserved ? "PASS" : "FAIL"}</span>
+                </div>
               </div>
             )}
           </div>

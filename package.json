@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "grade:saas": "tsx scripts/grade-saas.ts",
+    "grade:redteam": "tsx scripts/grade-redteam.ts",
     "check:credibility": "tsx scripts/credibility-check.ts",
     "simulate:kpis": "tsx scripts/simulate-kpis.ts",
     "video:record": "tsx scripts/record-demo-video.ts"

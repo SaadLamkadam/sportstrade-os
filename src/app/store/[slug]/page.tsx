@@ -21,6 +21,18 @@ export default function StorefrontPage() {
   const discountFactor = 1 - (shop?.discountPct ?? 0) / 100;
   const vatRate = shop?.vatRatePct ?? 18;
 
+  const lineErrors: Record<string, string> = {};
+  for (const v of inventory) {
+    const key = `${v.sku}|${v.size}|${v.color}`;
+    const q = qtyMap[key] ?? 0;
+    if (!Number.isInteger(q) || q < 0) {
+      lineErrors[key] = "Whole non-negative integers only.";
+    } else if (q > v.available) {
+      lineErrors[key] = `Max available: ${v.available}.`;
+    }
+  }
+  const hasValidationError = Object.keys(lineErrors).length > 0;
+
   const selectedLines = inventory
     .map((v) => {
       const key = `${v.sku}|${v.size}|${v.color}`;
@@ -131,15 +143,23 @@ export default function StorefrontPage() {
                             type="number"
                             min={0}
                             max={v.available}
-                            className="form-control num"
+                            step={1}
+                            className={`form-control num ${lineErrors[key] ? "is-invalid" : ""}`}
                             value={qtyMap[key] ?? 0}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              const parsed = raw === "" ? 0 : Number(raw);
                               setQtyMap((prev) => ({
                                 ...prev,
-                                [key]: Math.max(0, Number(e.target.value)),
-                              }))
-                            }
+                                [key]: Number.isNaN(parsed) ? -1 : parsed,
+                              }));
+                            }}
                           />
+                          {lineErrors[key] && (
+                            <div className="invalid-feedback d-block small">
+                              {lineErrors[key]}
+                            </div>
+                          )}
                         </td>
                       </tr>
                     );
@@ -194,7 +214,7 @@ export default function StorefrontPage() {
             <button
               type="button"
               className="btn btn-primary w-100"
-              disabled={loading || selectedLines.length === 0}
+              disabled={loading || selectedLines.length === 0 || hasValidationError}
               onClick={placeOrder}
             >
               Buy Now: Place Order

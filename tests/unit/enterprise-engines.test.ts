@@ -3,7 +3,7 @@ import * as fc from "fast-check";
 import { getOrderMachinePaths, transitionOrderState } from "@/lib/domain/orderMachine";
 import { evaluateShopOrderPolicy } from "@/lib/domain/policyRulesEngine";
 import { runCounterfactualScenario } from "@/lib/domain/scenarioEngine";
-import { evaluateUsabilityReport } from "@/lib/domain/usabilityEngine";
+import { evaluateRedTeamAudit } from "@/lib/domain/usabilityEngine";
 import { checkoutShopOrder, creditOutletRefurbPool, getTradeState, transitionOmnichannelOrder, upsertShop } from "@/lib/store/tradeStore";
 
 describe("SportsTrade OS Enterprise OSS Engines", () => {
@@ -36,9 +36,10 @@ describe("SportsTrade OS Enterprise OSS Engines", () => {
     const overdue = await evaluateShopOrderPolicy({
       channel: "B2B_PORTAL",
       unitMsrpEur: "149.00",
+      wholesaleListEur: "96.00",
       unitLandedCostEur: "58.40",
       quantity: 10,
-      shopDiscountPct: 20,
+      shopDiscountPct: 8,
       vatRatePct: 0,
       distinctSizes: 2,
       riskSignal: "overdue_b2b",
@@ -105,7 +106,15 @@ describe("SportsTrade OS Enterprise OSS Engines", () => {
     expect(chk.ok).toBe(true);
     if (!chk.ok) return;
 
-    const shipped = transitionOmnichannelOrder("admin", chk.order.id, { type: "SHIP_WAVE" });
+    // Mandatory pick -> pack -> ship sequence
+    expect(transitionOrderState("CONFIRMED", { type: "SHIP_ORDER" }).valid).toBe(false);
+    expect(transitionOrderState("PICKING", { type: "SHIP_ORDER" }).valid).toBe(false);
+
+    const picking = transitionOmnichannelOrder("admin", chk.order.id, { type: "ASSIGN_WAVE" });
+    expect(picking.ok).toBe(true);
+    const packed = transitionOmnichannelOrder("admin", chk.order.id, { type: "PACK_ORDER" });
+    expect(packed.ok).toBe(true);
+    const shipped = transitionOmnichannelOrder("admin", chk.order.id, { type: "SHIP_ORDER" });
     expect(shipped.ok).toBe(true);
     const invoiced = transitionOmnichannelOrder("admin", chk.order.id, { type: "ISSUE_INVOICE" });
     expect(invoiced.ok).toBe(true);
@@ -119,10 +128,30 @@ describe("SportsTrade OS Enterprise OSS Engines", () => {
     expect(afterOutlet).toBe(beforeOutlet + 3);
   });
 
-  it("scores usability benchmark >= 95 with 10/10 heuristics", () => {
-    const report = evaluateUsabilityReport({ hasUndo: true, hasCommandPalette: true, hasUrlState: true });
-    expect(report.overallScore).toBeGreaterThanOrEqual(95);
-    expect(report.heuristics.every((h) => h.status === "Pass")).toBe(true);
-    expect(report.causalCoveragePct).toBe(100);
+  it("blocks overstock 9999 and negative/fractional checkout quantities", async () => {
+    const over = await checkoutShopOrder("admin", {
+      shopSlug: "malta-athletics",
+      customerName: "Attack Buyer",
+      riskSignal: "standard",
+      lines: [{ sku: "RUN-CARB-01", size: "EU 41", color: "Harbor Teal", quantity: 9999 }],
+    });
+    expect(over.ok).toBe(false);
+    if (!over.ok) expect(over.code).toBe("ST-1002");
+
+    const frac = await checkoutShopOrder("admin", {
+      shopSlug: "malta-athletics",
+      customerName: "Attack Buyer",
+      riskSignal: "standard",
+      lines: [{ sku: "RUN-CARB-01", size: "EU 41", color: "Harbor Teal", quantity: 2.5 }],
+    });
+    expect(frac.ok).toBe(false);
+    if (!frac.ok) expect(frac.code).toBe("ST-1001");
+  });
+
+  it("runs honest Red-Team audit report with explicit human study disclosure", async () => {
+    const report = await evaluateRedTeamAudit(getTradeState());
+    expect(report.p0Probes.length).toBe(12);
+    expect(report.tierVerdicts.length).toBe(4);
+    expect(report.humanStudyDisclosure).toContain("UNMEASURED");
   });
 });

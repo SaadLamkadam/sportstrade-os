@@ -6,13 +6,24 @@ export type Permission =
   | "inventory:write"
   | "landed-cost:calculate"
   | "containers:clear"
+  | "purchasing:manage"
+  | "customers:manage"
+  | "shops:manage"
+  | "shops:checkout"
+  | "orders:read"
+  | "orders:approve"
+  | "orders:fulfill"
+  | "orders:invoice"
   | "b2b:quote"
   | "b2b:approve-override"
   | "replenishment:optimize"
   | "wms:wave"
+  | "wms:pick-pack"
+  | "returns:request"
   | "returns:grade"
   | "b2c:fraud-screen"
   | "flags:toggle"
+  | "undo:restore"
   | "audit:verify";
 
 const ROLE_PERMISSIONS: Record<TradeRole, Permission[]> = {
@@ -21,34 +32,54 @@ const ROLE_PERMISSIONS: Record<TradeRole, Permission[]> = {
     "inventory:write",
     "landed-cost:calculate",
     "containers:clear",
+    "purchasing:manage",
+    "customers:manage",
+    "shops:manage",
+    "shops:checkout",
+    "orders:read",
+    "orders:approve",
+    "orders:fulfill",
+    "orders:invoice",
     "b2b:quote",
     "b2b:approve-override",
     "replenishment:optimize",
     "wms:wave",
+    "wms:pick-pack",
+    "returns:request",
     "returns:grade",
     "b2c:fraud-screen",
     "flags:toggle",
+    "undo:restore",
     "audit:verify",
   ],
   buyer: [
     "inventory:read",
     "landed-cost:calculate",
     "containers:clear",
+    "purchasing:manage",
     "replenishment:optimize",
-    "audit:verify",
-  ],
-  retailer: [
-    "inventory:read",
-    "inventory:write",
-    "b2b:quote",
-    "b2c:fraud-screen",
+    "orders:read",
     "audit:verify",
   ],
   warehouse: [
     "inventory:read",
     "inventory:write",
+    "containers:clear",
+    "purchasing:manage",
+    "orders:read",
+    "orders:fulfill",
     "wms:wave",
+    "wms:pick-pack",
     "returns:grade",
+    "audit:verify",
+  ],
+  retailer: [
+    "inventory:read",
+    "shops:checkout",
+    "orders:read",
+    "b2b:quote",
+    "returns:request",
+    "b2c:fraud-screen",
     "audit:verify",
   ],
 };
@@ -61,9 +92,13 @@ export function parseRoleHeader(headerVal: string | null): TradeRole {
   return "admin";
 }
 
-export function assertRolePermission(role: TradeRole, permission: Permission): void {
+export function canRole(role: TradeRole, permission: Permission): boolean {
   const allowed = ROLE_PERMISSIONS[role] ?? [];
-  if (!allowed.includes(permission)) {
+  return allowed.includes(permission);
+}
+
+export function assertRolePermission(role: TradeRole, permission: Permission): void {
+  if (!canRole(role, permission)) {
     throw new TradeProblemError(
       "ST-1013",
       403,

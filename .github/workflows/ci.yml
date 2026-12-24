@@ -19,5 +19,6 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run grade:saas
+      - run: npm run grade:redteam
       - run: npm run check:credibility
       - run: npm run build

@@ -95,6 +95,7 @@ export default function InventoryPage() {
 
   const totalOnHand = inventory.reduce((s, v) => s + v.onHand, 0);
   const totalReserved = inventory.reduce((s, v) => s + v.reserved, 0);
+  const totalAllocated = inventory.reduce((s, v) => s + v.allocated, 0);
   const totalAvailable = inventory.reduce((s, v) => s + v.available, 0);
 
   const openCreate = () => {
@@ -254,21 +255,21 @@ export default function InventoryPage() {
         <div className="col-sm-6 col-xl-3">
           <div className="st-kpi-card shadow-sm">
             <div>
-              <div className="small text-body-secondary mb-1">Ready to Sell</div>
-              <div className="fs-3 fw-bold num">{totalAvailable}</div>
-              <div className="small text-body-secondary">Available now</div>
+              <div className="small text-body-secondary mb-1">Allocated (In Pick)</div>
+              <div className="fs-3 fw-bold num">{totalAllocated}</div>
+              <div className="small text-body-secondary">Packed or staging.</div>
             </div>
-            <span className="st-kpi-icon st-tone-teal" aria-hidden="true"><CheckCircle2 size={20} /></span>
+            <span className="st-kpi-icon st-tone-amber" aria-hidden="true"><Layers size={20} /></span>
           </div>
         </div>
         <div className="col-sm-6 col-xl-3">
           <div className="st-kpi-card shadow-sm">
             <div>
-              <div className="small text-body-secondary mb-1">Active Variants</div>
-              <div className="fs-3 fw-bold num">{inventory.length}</div>
-              <div className="small text-body-secondary">SKU / size rows</div>
+              <div className="small text-body-secondary mb-1">Ready to Sell</div>
+              <div className="fs-3 fw-bold num">{totalAvailable}</div>
+              <div className="small text-body-secondary">On Hand - Reserved - Allocated.</div>
             </div>
-            <span className="st-kpi-icon st-tone-cobalt" aria-hidden="true"><Layers size={20} /></span>
+            <span className="st-kpi-icon st-tone-teal" aria-hidden="true"><CheckCircle2 size={20} /></span>
           </div>
         </div>
       </section>
@@ -383,9 +384,10 @@ export default function InventoryPage() {
                     <th scope="col">Product</th>
                     <th scope="col">Size / Color</th>
                     <th scope="col">Shelf</th>
-                    <th scope="col" className="text-end">On Shelf</th>
+                    <th scope="col" className="text-end">On Hand</th>
                     <th scope="col" className="text-end">Reserved</th>
-                    <th scope="col" className="text-end">Ready</th>
+                    <th scope="col" className="text-end">Allocated</th>
+                    <th scope="col" className="text-end">Available</th>
                     <th scope="col" className="text-end">Actions</th>
                   </tr>
                 </thead>
@@ -401,6 +403,7 @@ export default function InventoryPage() {
                       <td className="num">{v.warehouseBin} ({v.abcZone})</td>
                       <td className="num text-end">{v.onHand}</td>
                       <td className="num text-end">{v.reserved}</td>
+                      <td className="num text-end">{v.allocated}</td>
                       <td className="text-end">
                         <span className={`st-status ${v.available > 60 ? "st-tone-teal" : "st-tone-amber"}`}>
                           {v.available} left
@@ -429,7 +432,7 @@ export default function InventoryPage() {
                   ))}
                   {pagedRows.length === 0 && (
                     <tr>
-                      <td colSpan={8} className="text-center text-body-secondary py-4">
+                      <td colSpan={9} className="text-center text-body-secondary py-4">
                         No products match your search or filter.
                       </td>
                     </tr>

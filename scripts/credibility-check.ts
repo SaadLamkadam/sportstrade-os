@@ -119,6 +119,61 @@ function main() {
     detail: `${adrCount} ADRs present in docs/adr/`,
   });
 
+  // 7. No unverified SUS / fabricated 98/100 usability claims in src/
+  const fakeClaimHits: string[] = [];
+  for (const f of files) {
+    const rel = relative(root, f);
+    if (!rel.startsWith("src/")) continue;
+    const text = readFileSync(f, "utf8");
+    if (/\b(SUS\s*92|SUS92|Usability Score.*98\s*\/\s*100)\b/i.test(text)) fakeClaimHits.push(rel);
+  }
+  checks.push({
+    id: "NO_UNVERIFIED_UX_CLAIMS",
+    name: "Zero fabricated SUS or hardcoded 98/100 usability claims",
+    passed: fakeClaimHits.length === 0,
+    detail: fakeClaimHits.length === 0 ? "Clean (live diagnostics only)" : `Found in: ${fakeClaimHits.join(", ")}`,
+  });
+
+  // 8. No legacy unstyled bs-panel classes in src/app/
+  const legacyCssHits: string[] = [];
+  for (const f of files) {
+    const rel = relative(root, f);
+    if (!rel.startsWith("src/app/") || !rel.endsWith(".tsx")) continue;
+    const text = readFileSync(f, "utf8");
+    if (/\b(bs-panel|panel-primary)\b/.test(text)) legacyCssHits.push(rel);
+  }
+  checks.push({
+    id: "NO_LEGACY_DEAD_CSS",
+    name: "Zero legacy bs-panel dead CSS classes in pages",
+    passed: legacyCssHits.length === 0,
+    detail: legacyCssHits.length === 0 ? "All pages use Bootstrap 5.3 cards" : `Found in: ${legacyCssHits.join(", ")}`,
+  });
+
+  // 9. Four-bucket inventory math visible in inventory UI
+  const invUi = existsSync(join(root, "src/app/inventory/page.tsx"))
+    ? readFileSync(join(root, "src/app/inventory/page.tsx"), "utf8")
+    : "";
+  const fourBucketUiOk = invUi.includes("Allocated") && invUi.includes("Reserved") && invUi.includes("Available");
+  checks.push({
+    id: "FOUR_BUCKET_INVENTORY_UI",
+    name: "Inventory UI shows On Hand, Reserved, Allocated, and Available",
+    passed: fourBucketUiOk,
+    detail: fourBucketUiOk ? "4-bucket math visible in inventory/page.tsx" : "Missing Allocated bucket in UI",
+  });
+
+  // 10. Retailer role has zero inventory:write privilege
+  const rbacSrc = existsSync(join(root, "src/lib/auth/rbac.ts"))
+    ? readFileSync(join(root, "src/lib/auth/rbac.ts"), "utf8")
+    : "";
+  const retailerBlock = rbacSrc.match(/retailer:\s*\[([\s\S]*?)\]/)?.[1] ?? "";
+  const rbacClean = !retailerBlock.includes('"inventory:write"');
+  checks.push({
+    id: "RBAC_NO_RETAILER_INV_WRITE",
+    name: "RBAC denies inventory:write to retailer role",
+    passed: rbacClean,
+    detail: rbacClean ? "Confirmed in src/lib/auth/rbac.ts" : "Retailer has inventory:write leak!",
+  });
+
   const passedCount = checks.filter((c) => c.passed).length;
   const score = Math.round((passedCount / checks.length) * 100);
 
