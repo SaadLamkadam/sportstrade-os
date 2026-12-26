@@ -996,7 +996,7 @@ export function buildPublicSnapshot(viewerRole: TradeRole = "admin") {
       globalForTrade.__sportstradeUndoStack && globalForTrade.__sportstradeUndoStack.length > 0
         ? globalForTrade.__sportstradeUndoStack[globalForTrade.__sportstradeUndoStack.length - 1].label
         : null,
-    auditRecent: s.auditChain.slice(-8).reverse(),
+    auditRecent: s.auditChain.slice().reverse(),
     traceSpans: s.traceSpans.slice(-10).reverse(),
     metrics: s.metrics,
   };
@@ -1356,6 +1356,13 @@ export async function checkoutShopOrder(
   const shop = s.shops.find((sh) => sh.slug === input.shopSlug);
   if (!shop) {
     return { ok: false as const, code: "ST-4004", detail: "Shop not found." };
+  }
+  if (!shop.active) {
+    return {
+      ok: false as const,
+      code: "ST-4009",
+      detail: `Shop "${shop.name}" is currently paused and not accepting new orders.`,
+    };
   }
   const activeLines = input.lines.filter((l) => l.quantity !== 0);
   if (activeLines.length === 0) {

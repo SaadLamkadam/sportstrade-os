@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { handleTradeRoute } from "@/lib/api/http";
-import { assertRolePermission, parseRoleHeader } from "@/lib/auth/rbac";
+import { assertRolePermission } from "@/lib/auth/rbac";
+import { resolveRequestRole } from "@/lib/auth/session";
 import { gradeReturnItem } from "@/lib/domain/wmsReturns";
 import { appendLedgerEvent } from "@/lib/domain/inventoryLedger";
 import { appendAuditEntry } from "@/lib/domain/auditObservabilityFlags";
@@ -17,32 +18,47 @@ const BodySchema = z.object({
 
 export async function POST(req: Request) {
   return handleTradeRoute(req, "returns.grade", async () => {
-    const role = parseRoleHeader(req.headers.get("x-trade-role"));
+    const { role } = resolveRequestRole(req, "retailer");
     assertRolePermission(role, "returns:grade");
     const parsed = BodySchema.parse(await req.json());
     const state = getTradeState();
-    const decision = gradeReturnItem(parsed.rmaNumber, parsed.grade, parsed.quantity, "58.40");
+    const matchedRma = state.rmas.find((r) => r.id === parsed.rmaNumber);
+    const sku = matchedRma?.sku ?? parsed.sku;
+    const size = matchedRma?.size ?? parsed.size;
+    const color = matchedRma?.color ?? parsed.color;
+    const qty = matchedRma?.quantity ?? parsed.quantity;
+
+    const decision = gradeReturnItem(parsed.rmaNumber, parsed.grade, qty, "58.40");
+    if (matchedRma) {
+      matchedRma.status = "GRADED_CLOSED";
+      if (parsed.grade !== "GRADE_D_WRITEOFF") {
+        matchedRma.grade = parsed.grade;
+      }
+      matchedRma.creditNoteNo = matchedRma.creditNoteNo ?? `CN-MT-2026-${301 + state.rmas.length}`;
+    }
+
     if (decision.restockToLedger) {
       appendLedgerEvent(state.variants, state.ledgerEvents, {
         idempotencyKey: `rma-${parsed.rmaNumber}-${parsed.grade}-${Date.now()}`,
         eventType: "RETURN_GRADED_RESTOCK",
-        sku: parsed.sku,
-        size: parsed.size,
-        color: parsed.color,
+        sku,
+        size,
+        color,
         warehouseBin: decision.targetBin,
-        quantityDelta: parsed.quantity,
+        quantityDelta: qty,
         referenceId: parsed.rmaNumber,
         actorRole: role,
       });
     }
     if (parsed.grade === "GRADE_B_REFURBISH") {
-      creditOutletRefurbPool(parsed.quantity);
+      creditOutletRefurbPool(qty);
     }
     appendAuditEntry(state.auditChain, role, `RMA_${parsed.grade}`, parsed.rmaNumber, {
-      quantity: parsed.quantity,
+      quantity: qty,
       supplierClaimEur: decision.supplierClaimEur,
       refurbishCostEur: decision.refurbishCostEur,
+      creditNoteNo: matchedRma?.creditNoteNo ?? null,
     });
-    return { decision, snapshot: buildPublicSnapshot() };
+    return { decision, rma: matchedRma ?? null, snapshot: buildPublicSnapshot(role) };
   });
 }

@@ -453,7 +453,18 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
               onClick={() => setToastOpen(false)}
             />
           </div>
-          <div className="toast-body">{statusMsg}</div>
+          <div className="toast-body d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <span>{statusMsg}</span>
+            {snap?.undoAvailable && (
+              <button
+                type="button"
+                className="btn btn-outline-secondary btn-sm-table"
+                onClick={() => void undoLastAction()}
+              >
+                Undo
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </>

@@ -1,304 +1,329 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Boxes, Ship, FileCheck, ShieldCheck } from "lucide-react";
+import { Boxes, FileCheck, RotateCcw, ShieldCheck, Ship } from "lucide-react";
 import { ErpShell } from "@/components/ErpShell";
 import { useTrade } from "@/components/TradeProvider";
-import { DataGridToolbar, exportRowsToCsv } from "@/components/CrudTableControls";
+import { EnterpriseDataTable, type DataTableColumn } from "@/components/EnterpriseDataTable";
+import { PageHeaderCard } from "@/components/FormControls";
 
-interface QueueTask {
+interface LiveTask {
   id: string;
   task: string;
-  area: string;
-  status: "Waiting" | "Paused" | "Needs OK" | "Tip Ready" | "Done";
+  area: "Imports" | "Wholesale" | "Orders" | "Warehouse";
+  status: string;
+  tone: "amber" | "cobalt" | "teal";
   href: string;
   linkLabel: string;
 }
 
-const INITIAL_TASKS: QueueTask[] = [
-  { id: "T-01", task: "Sign papers for ship from Xiamen", area: "Imports", status: "Waiting", href: "/imports", linkLabel: "Open Ships" },
-  { id: "T-02", task: "Review overdue bill for Catania Padel", area: "Wholesale", status: "Paused", href: "/b2b", linkLabel: "Open Shops" },
-  { id: "T-03", task: "Approve discount for Sliema Pro Sports", area: "Wholesale", status: "Needs OK", href: "/b2b", linkLabel: "Review" },
-  { id: "T-04", task: "Move fast-selling footballs closer to desk", area: "Warehouse", status: "Tip Ready", href: "/wms", linkLabel: "Open Picks" },
-];
-
-function tagClass(status: QueueTask["status"]) {
-  if (status === "Done" || status === "Tip Ready") return "st-status st-tone-teal";
-  if (status === "Paused" || status === "Waiting" || status === "Needs OK") return "st-status st-tone-amber";
-  return "st-status st-tone-neutral";
-}
-
 export default function HomePage() {
-  const { snap, loading, callApi } = useTrade();
+  const { snap, role, loading, callApi, refresh } = useTrade();
   const [friendlyNote, setFriendlyNote] = useState<string | null>(null);
-  const [tasks, setTasks] = useState<QueueTask[]>(INITIAL_TASKS);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [noteTone, setNoteTone] = useState<"success" | "danger">("success");
 
   const checkLog = async () => {
-    const res = await callApi("Verify activity log", "/api/v1/audit/verify");
+    const res = await callApi("Verify audit chain", "/api/v1/audit/verify");
     const v = res.verification as { valid?: boolean; length?: number } | undefined;
     if (v?.valid) {
-      setFriendlyNote(`All clear! All ${v.length ?? 6} team actions are locked and untouched.`);
+      setNoteTone("success");
+      setFriendlyNote(`All clear. All ${v.length ?? 0} team actions are hash-chained and verified.`);
     } else {
-      setFriendlyNote("Please check the system log. One entry may need review.");
+      setNoteTone("danger");
+      setFriendlyNote("Audit chain check returned a warning. Inspect Order Safety & Log.");
     }
   };
 
-  const toggleDone = (id: string) => {
-    setTasks((prev) =>
-      prev.map((t) =>
-        t.id === id ? { ...t, status: t.status === "Done" ? "Waiting" : "Done" } : t,
-      ),
-    );
+  const resetSandbox = async () => {
+    const res = await callApi("Reset demo sandbox", "/api/v1/state/reset", { method: "POST" });
+    if (res.ok) {
+      setNoteTone("success");
+      setFriendlyNote("Demo sandbox reset to clean seed state.");
+      await refresh();
+    }
   };
 
-  const q = search.trim().toLowerCase();
-  const filteredTasks = tasks.filter((t) => {
-    const matchText = !q || `${t.id} ${t.task} ${t.area} ${t.status}`.toLowerCase().includes(q);
-    const matchStatus = statusFilter === "ALL" || t.status === statusFilter;
-    return matchText && matchStatus;
-  });
+  const liveTasks = useMemo<LiveTask[]>(() => {
+    if (!snap) return [];
+    const items: LiveTask[] = [];
+
+    for (const c of snap.containers) {
+      if (!c.customsCleared) {
+        const pendingDocs = c.documents.filter((d) => !d.verified).length;
+        items.push({
+          id: `CNT-${c.containerNo}`,
+          task: `Clear customs for ${c.containerNo} (${pendingDocs} doc${pendingDocs === 1 ? "" : "s"} pending)`,
+          area: "Imports",
+          status: pendingDocs > 0 ? "Docs pending" : "Ready to clear",
+          tone: pendingDocs > 0 ? "amber" : "cobalt",
+          href: "/imports",
+          linkLabel: "Open ships",
+        });
+      }
+    }
+
+    for (const q of snap.quotes) {
+      if (q.status === "PENDING_APPROVAL") {
+        items.push({
+          id: `QT-${q.id}`,
+          task: `Approve discount quote ${q.id} (${q.accountCode})`,
+          area: "Wholesale",
+          status: "Needs OK",
+          tone: "amber",
+          href: "/b2b",
+          linkLabel: "Review quote",
+        });
+      }
+    }
+
+    for (const r of snap.retailers) {
+      if (r.exposure.onHold) {
+        items.push({
+          id: `AR-${r.accountCode}`,
+          task: `Resolve overdue balance for ${r.name} (EUR ${r.exposure.overdue60dPlusEur})`,
+          area: "Wholesale",
+          status: "Credit hold",
+          tone: "amber",
+          href: "/b2b",
+          linkLabel: "Record payment",
+        });
+      }
+    }
+
+    for (const o of snap.orders) {
+      if (o.status === "HOLD_REVIEW" || o.status === "CONFIRMED" || o.status === "PICKING" || o.status === "PACKED") {
+        items.push({
+          id: `ORD-${o.id}`,
+          task: `Advance order ${o.id} for ${o.customerName}`,
+          area: "Orders",
+          status: o.status.replaceAll("_", " "),
+          tone: o.status === "HOLD_REVIEW" ? "amber" : "cobalt",
+          href: `/orders/${o.id}`,
+          linkLabel: "Open order",
+        });
+      }
+    }
+
+    for (const rma of snap.rmas ?? []) {
+      if (rma.status !== "GRADED_CLOSED") {
+        items.push({
+          id: `RMA-${rma.id}`,
+          task: `Grade return ${rma.id} (${rma.sku}, qty ${rma.quantity})`,
+          area: "Warehouse",
+          status: "Awaiting grade",
+          tone: "amber",
+          href: "/wms",
+          linkLabel: "Open returns",
+        });
+      }
+    }
+
+    for (const sl of snap.slotting) {
+      if (sl.misSlotted) {
+        items.push({
+          id: `SLOT-${sl.sku}-${sl.size}`,
+          task: `Re-slot ${sl.sku} (${sl.size}) from Zone ${sl.currentZone} to Zone ${sl.recommendedZone}`,
+          area: "Warehouse",
+          status: "Tip ready",
+          tone: "teal",
+          href: "/wms",
+          linkLabel: "Open slotting",
+        });
+      }
+    }
+
+    return items;
+  }, [snap]);
+
+  const taskColumns: DataTableColumn<LiveTask>[] = [
+    {
+      id: "task",
+      header: "Live action item",
+      sortable: true,
+      sortValue: (t) => t.task,
+      exportValue: (t) => t.task,
+      cell: (t) => <span className="fw-medium">{t.task}</span>,
+    },
+    {
+      id: "area",
+      header: "Area",
+      sortable: true,
+      sortValue: (t) => t.area,
+      exportValue: (t) => t.area,
+      cell: (t) => t.area,
+    },
+    {
+      id: "status",
+      header: "Status",
+      sortable: true,
+      sortValue: (t) => t.status,
+      exportValue: (t) => t.status,
+      cell: (t) => <span className={`st-status st-tone-${t.tone}`}>{t.status}</span>,
+    },
+    {
+      id: "actions",
+      header: "Action",
+      align: "end",
+      cell: (t) => (
+        <Link href={t.href} className="btn btn-outline-secondary btn-sm-table">
+          {t.linkLabel}
+        </Link>
+      ),
+    },
+  ];
 
   return (
     <ErpShell breadcrumb="Overview">
-      {/* Zone 1: Compact asymmetric header */}
-      <section className="card shadow-sm mb-3 st-band-compact" aria-label="Workspace overview">
-        <div className="row g-3 align-items-center">
-          <div className="col-lg-8">
-            <h1 className="mb-1">Malta Sports Trade Hub</h1>
-            <p className="text-body-secondary mb-0">
-              Track ships, check stock by size, and review shop quotes using safe sample data.
-            </p>
-          </div>
-          <div className="col-lg-4 d-flex flex-wrap gap-2 justify-content-lg-end">
-            <button type="button" className="btn btn-primary" disabled={loading} onClick={checkLog}>
-              Verify audit chain
+      <PageHeaderCard
+        title="Malta sports trade hub"
+        description={`Live operations queue derived from server state (viewing as ${role} role).`}
+        primaryAction={
+          <button type="button" className="btn btn-primary" disabled={loading} onClick={checkLog}>
+            Verify audit chain
+          </button>
+        }
+        secondaryActions={
+          <>
+            <button type="button" className="btn btn-outline-secondary" disabled={loading} onClick={resetSandbox}>
+              <RotateCcw size={15} aria-hidden="true" />
+              <span>Reset sandbox</span>
             </button>
             <Link href="/case-studies" className="btn btn-outline-secondary">
               View tour video
             </Link>
-          </div>
-        </div>
-      </section>
+          </>
+        }
+      />
 
       {friendlyNote && (
-        <div className="alert alert-success mb-3" role="status">
+        <div className={`alert ${noteTone === "danger" ? "alert-danger" : "alert-success"} mb-3`} role="status">
           {friendlyNote}
         </div>
       )}
 
-      {/* Zone 2: 4-column multi-hue KPI row */}
       <section className="row g-3 mb-3" aria-label="Key metrics">
         <div className="col-sm-6 col-xl-3">
           <Link href="/inventory" className="st-kpi-card shadow-sm">
             <div>
-              <div className="small text-body-secondary mb-1">Items in Stock</div>
-              <div className="fs-3 fw-bold num">{snap?.kpis.totalOnHand ?? 1175}</div>
-              <div className="small text-body-secondary">{snap?.kpis.totalAvailable ?? 886} ready to sell</div>
+              <div className="small text-body-secondary mb-1">Items in stock</div>
+              <div className="fs-3 fw-bold num">{snap?.kpis.totalOnHand ?? 1840}</div>
+              <div className="small text-body-secondary">{snap?.kpis.totalAvailable ?? 1479} ready to sell</div>
             </div>
-            <span className="st-kpi-icon st-tone-cobalt" aria-hidden="true">
-              <Boxes size={20} />
-            </span>
+            <span className="st-kpi-icon st-tone-cobalt" aria-hidden="true"><Boxes size={20} /></span>
           </Link>
         </div>
 
         <div className="col-sm-6 col-xl-3">
           <Link href="/imports" className="st-kpi-card shadow-sm">
             <div>
-              <div className="small text-body-secondary mb-1">Incoming Ships</div>
+              <div className="small text-body-secondary mb-1">Incoming ships</div>
               <div className="fs-3 fw-bold num">{snap?.kpis.activeContainers ?? 2}</div>
-              <div className="small text-body-secondary">1 needs signed papers</div>
+              <div className="small text-body-secondary">
+                {(snap?.containers ?? []).filter((c) => !c.customsCleared).length} waiting clearance
+              </div>
             </div>
-            <span className="st-kpi-icon st-tone-teal" aria-hidden="true">
-              <Ship size={20} />
-            </span>
+            <span className="st-kpi-icon st-tone-teal" aria-hidden="true"><Ship size={20} /></span>
           </Link>
         </div>
 
         <div className="col-sm-6 col-xl-3">
           <Link href="/b2b" className="st-kpi-card shadow-sm">
             <div>
-              <div className="small text-body-secondary mb-1">Quotes Waiting</div>
+              <div className="small text-body-secondary mb-1">Quotes waiting</div>
               <div className="fs-3 fw-bold num">{snap?.kpis.pendingQuoteApprovals ?? 1}</div>
-              <div className="small text-body-secondary">Needs manager check</div>
+              <div className="small text-body-secondary">
+                {snap?.kpis.openCreditHolds ?? 1} credit hold(s)
+              </div>
             </div>
-            <span className="st-kpi-icon st-tone-amber" aria-hidden="true">
-              <FileCheck size={20} />
-            </span>
+            <span className="st-kpi-icon st-tone-amber" aria-hidden="true"><FileCheck size={20} /></span>
           </Link>
         </div>
 
         <div className="col-sm-6 col-xl-3">
           <Link href="/governance" className="st-kpi-card shadow-sm">
             <div>
-              <div className="small text-body-secondary mb-1">Activity Log</div>
-              <div className="fs-3 fw-bold num">{snap?.kpis.auditChainValid ? "Safe" : "Check"}</div>
-              <div className="small text-body-secondary">{snap?.kpis.auditChainLength ?? 6} saved events</div>
+              <div className="small text-body-secondary mb-1">Audit chain</div>
+              <div className="fs-3 fw-bold num">{snap?.kpis.auditChainValid ? "Valid" : "Check"}</div>
+              <div className="small text-body-secondary">{snap?.kpis.auditChainLength ?? 0} locked events</div>
             </div>
-            <span className="st-kpi-icon st-tone-teal" aria-hidden="true">
-              <ShieldCheck size={20} />
-            </span>
+            <span className="st-kpi-icon st-tone-teal" aria-hidden="true"><ShieldCheck size={20} /></span>
           </Link>
         </div>
       </section>
 
-      {/* Zone 3: Asymmetric 8 / 4 workspace */}
       <section className="row g-3" aria-label="Daily operations">
         <div className="col-lg-8">
           <div className="card shadow-sm st-band-workspace h-100">
-            <h2 className="mb-1">Today&apos;s Operations Queue</h2>
+            <h2 className="mb-1">Live operations queue</h2>
             <p className="small text-body-secondary mb-3">
-              Filter tasks by status, mark them done, or jump straight to the matching screen.
+              Computed live from containers, quotes, credit holds, orders, RMAs, and slotting tips.
             </p>
-
-            <DataGridToolbar
-              searchId="home-task-search"
-              searchLabel="Search tasks"
-              searchValue={search}
-              onSearchChange={setSearch}
-              searchPlaceholder="Try Xiamen or Padel"
+            <EnterpriseDataTable
+              idPrefix="home-tasks"
+              caption="Live derived daily operations queue"
+              rows={liveTasks}
+              getRowId={(t) => t.id}
+              columns={taskColumns}
+              searchLabel="Search queue"
+              searchPlaceholder="Container, quote, order, or SKU"
+              searchText={(t) => `${t.id} ${t.task} ${t.area} ${t.status}`}
+              exportFilename="sportstrade-live-queue.csv"
+              initialPageSize={5}
+              selectable={false}
+              savedViews={[
+                { id: "imports", label: "Imports", filters: { area: "Imports" } },
+                { id: "wholesale", label: "Wholesale", filters: { area: "Wholesale" } },
+                { id: "orders", label: "Orders", filters: { area: "Orders" } },
+                { id: "warehouse", label: "Warehouse", filters: { area: "Warehouse" } },
+              ]}
               filters={[
                 {
-                  id: "home-task-status",
-                  label: "Status",
-                  value: statusFilter,
-                  onChange: setStatusFilter,
+                  id: "area",
+                  label: "Area",
                   options: [
-                    { value: "ALL", label: "All statuses" },
-                    { value: "Waiting", label: "Waiting" },
-                    { value: "Needs OK", label: "Needs OK" },
-                    { value: "Paused", label: "Paused" },
-                    { value: "Tip Ready", label: "Tip Ready" },
-                    { value: "Done", label: "Done" },
+                    { value: "ALL", label: "All areas" },
+                    { value: "Imports", label: "Imports" },
+                    { value: "Wholesale", label: "Wholesale" },
+                    { value: "Orders", label: "Orders" },
+                    { value: "Warehouse", label: "Warehouse" },
                   ],
+                  predicate: (t, val) => t.area === val,
                 },
               ]}
-              totalShowing={filteredTasks.length}
-              totalAll={tasks.length}
-              onExportCsv={() =>
-                exportRowsToCsv(
-                  "sportstrade-tasks.csv",
-                  ["ID", "Task", "Area", "Status"],
-                  filteredTasks.map((t) => [t.id, t.task, t.area, t.status]),
-                )
-              }
             />
-
-            <div className="table-responsive border rounded">
-              <table className="table table-hover align-middle mb-0">
-                <caption className="visually-hidden">Daily tasks waiting for review</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Task</th>
-                    <th scope="col">Area</th>
-                    <th scope="col">Status</th>
-                    <th scope="col" className="text-end">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredTasks.map((t) => (
-                    <tr key={t.id}>
-                      <td className={t.status === "Done" ? "text-decoration-line-through text-body-secondary" : "fw-medium"}>
-                        {t.task}
-                      </td>
-                      <td>{t.area}</td>
-                      <td><span className={tagClass(t.status)}>{t.status}</span></td>
-                      <td className="text-end">
-                        <div className="d-inline-flex gap-2">
-                          <button
-                            type="button"
-                            className="btn btn-outline-secondary btn-sm-table"
-                            onClick={() => toggleDone(t.id)}
-                          >
-                            {t.status === "Done" ? "Reopen" : "Mark Done"}
-                          </button>
-                          <Link href={t.href} className="btn btn-outline-secondary btn-sm-table">
-                            {t.linkLabel}
-                          </Link>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {filteredTasks.length === 0 && (
-                    <tr>
-                      <td colSpan={4} className="text-center text-body-secondary py-4">
-                        No tasks match this filter.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
           </div>
         </div>
 
         <div className="col-lg-4 d-flex flex-column gap-3">
-          <div className="card shadow-sm st-band-workspace">
-            <h2 className="mb-1">Recent Team Activity</h2>
-            <p className="small text-body-secondary mb-3">Latest actions saved to the audit log.</p>
+          <div className="card shadow-sm st-band-workspace h-100">
+            <h2 className="mb-1">Recent team activity</h2>
+            <p className="small text-body-secondary mb-3">Latest actions saved to the SHA-256 audit log.</p>
             <div className="table-responsive border rounded" tabIndex={0}>
               <table className="table table-hover align-middle mb-0">
                 <caption className="visually-hidden">Latest saved team actions</caption>
                 <thead>
                   <tr>
-                    <th scope="col">Who</th>
+                    <th scope="col">Role</th>
                     <th scope="col">Action</th>
                     <th scope="col">Item</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {(snap?.auditRecent ?? []).slice(0, 5).map((a) => (
+                  {(snap?.auditRecent ?? []).slice(0, 6).map((a) => (
                     <tr key={a.seq}>
                       <td><span className="st-status st-tone-cobalt">{a.actorRole}</span></td>
-                      <td>{a.action.replaceAll("_", " ").toLowerCase()}</td>
+                      <td className="small">{a.action.replaceAll("_", " ").toLowerCase()}</td>
                       <td className="num small">{a.entityId}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          </div>
-
-          <div className="accordion" id="homeFaqAccordion">
-            <div className="accordion-item">
-              <h2 className="accordion-header">
-                <button
-                  className="accordion-button collapsed"
-                  type="button"
-                  data-bs-toggle="collapse"
-                  data-bs-target="#faqOne"
-                  aria-expanded="false"
-                  aria-controls="faqOne"
-                >
-                  Is this real customer data?
-                </button>
-              </h2>
-              <div id="faqOne" className="accordion-collapse collapse" data-bs-parent="#homeFaqAccordion">
-                <div className="accordion-body">
-                  No. All shops, ships, shoes, and numbers are safe sample data made for this demo.
-                </div>
-              </div>
-            </div>
-            <div className="accordion-item">
-              <h2 className="accordion-header">
-                <button
-                  className="accordion-button collapsed"
-                  type="button"
-                  data-bs-toggle="collapse"
-                  data-bs-target="#faqTwo"
-                  aria-expanded="false"
-                  aria-controls="faqTwo"
-                >
-                  Can a new intern use this on day one?
-                </button>
-              </h2>
-              <div id="faqTwo" className="accordion-collapse collapse" data-bs-parent="#homeFaqAccordion">
-                <div className="accordion-body">
-                  Yes. Every screen uses plain words, search, filters, and helpful alerts before any mistake happens.
-                </div>
-              </div>
+            <div className="mt-3">
+              <Link href="/governance" className="btn btn-outline-secondary w-100">
+                View full audit chain
+              </Link>
             </div>
           </div>
         </div>

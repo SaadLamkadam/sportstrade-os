@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, Search, X } from "lucide-react";
 import { exportRowsToCsv } from "./CrudTableControls";
 
@@ -24,6 +24,15 @@ export interface DataTableFilter<T> {
   predicate: (row: T, selectedValue: string) => boolean;
 }
 
+export interface DataTableSavedView {
+  id: string;
+  label: string;
+  search?: string;
+  filters?: Record<string, string>;
+  sortId?: string;
+  sortDir?: "asc" | "desc";
+}
+
 export interface EnterpriseDataTableProps<T> {
   idPrefix: string;
   caption: string;
@@ -34,6 +43,8 @@ export interface EnterpriseDataTableProps<T> {
   searchPlaceholder?: string;
   searchText?: (row: T) => string;
   filters?: DataTableFilter<T>[];
+  savedViews?: DataTableSavedView[];
+  syncUrl?: boolean;
   exportFilename?: string;
   initialSortId?: string;
   initialSortDir?: "asc" | "desc";
@@ -67,6 +78,8 @@ export function EnterpriseDataTable<T>({
   searchPlaceholder = "Type to filter rows",
   searchText,
   filters = [],
+  savedViews = [],
+  syncUrl = true,
   exportFilename = "sportstrade-export.csv",
   initialSortId,
   initialSortDir = "asc",
@@ -88,6 +101,64 @@ export function EnterpriseDataTable<T>({
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(initialPageSize);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [activeViewId, setActiveViewId] = useState<string>("all");
+
+  useEffect(() => {
+    if (!syncUrl || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get("q");
+    if (q !== null) setSearch(q);
+    const s = params.get("sort");
+    if (s) setSortId(s);
+    const d = params.get("dir");
+    if (d === "asc" || d === "desc") setSortDir(d);
+    const nextFilters: Record<string, string> = {};
+    for (const f of filters) {
+      const fv = params.get(`f_${f.id}`);
+      if (fv) nextFilters[f.id] = fv;
+    }
+    if (Object.keys(nextFilters).length > 0) {
+      setFilterValues(nextFilters);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!syncUrl || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (search.trim()) params.set("q", search.trim());
+    else params.delete("q");
+    if (sortId) params.set("sort", sortId);
+    else params.delete("sort");
+    if (sortId) params.set("dir", sortDir);
+    else params.delete("dir");
+    for (const f of filters) {
+      const v = filterValues[f.id];
+      if (v && v !== "ALL") params.set(`f_${f.id}`, v);
+      else params.delete(`f_${f.id}`);
+    }
+    const qs = params.toString();
+    const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
+    window.history.replaceState(null, "", nextUrl);
+  }, [syncUrl, search, sortId, sortDir, filterValues, filters]);
+
+  const applySavedView = (view: DataTableSavedView | null) => {
+    if (!view) {
+      setActiveViewId("all");
+      setSearch("");
+      setFilterValues({});
+      setSortId(initialSortId ?? null);
+      setSortDir(initialSortDir);
+      setPage(1);
+      return;
+    }
+    setActiveViewId(view.id);
+    setSearch(view.search ?? "");
+    setFilterValues(view.filters ?? {});
+    if (view.sortId) setSortId(view.sortId);
+    if (view.sortDir) setSortDir(view.sortDir);
+    setPage(1);
+  };
 
   const hasActiveFilters =
     search.trim().length > 0 ||
@@ -201,6 +272,32 @@ export function EnterpriseDataTable<T>({
 
   return (
     <div className="st-data-table" data-testid={`${idPrefix}-table`}>
+      {/* Saved Views */}
+      {savedViews.length > 0 && (
+        <div className="d-flex flex-wrap align-items-center gap-2 mb-3" role="group" aria-label="Saved table views">
+          <span className="small text-body-secondary fw-semibold">Views:</span>
+          <button
+            type="button"
+            className={`btn btn-sm-table ${activeViewId === "all" ? "btn-primary" : "btn-outline-secondary"}`}
+            aria-pressed={activeViewId === "all"}
+            onClick={() => applySavedView(null)}
+          >
+            All records
+          </button>
+          {savedViews.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              className={`btn btn-sm-table ${activeViewId === v.id ? "btn-primary" : "btn-outline-secondary"}`}
+              aria-pressed={activeViewId === v.id}
+              onClick={() => applySavedView(v)}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Toolbar */}
       <div className="row g-2 align-items-end mb-3">
         {searchText && (
