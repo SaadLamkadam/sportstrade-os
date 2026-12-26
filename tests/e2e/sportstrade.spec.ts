@@ -25,6 +25,7 @@ test.describe("SportsTrade OS Enterprise UI, WCAG 2.2 AA, Keyboard, Mobile 360px
       "/analytics",
       "/b2b",
       "/case-studies",
+      "/finance",
       "/governance",
       "/imports",
       "/integrations",
@@ -32,6 +33,7 @@ test.describe("SportsTrade OS Enterprise UI, WCAG 2.2 AA, Keyboard, Mobile 360px
       "/login",
       "/orders",
       "/orders/OMN-2026-401",
+      "/pos",
       "/pricing",
       "/privacy",
       "/scenarios",
@@ -40,6 +42,7 @@ test.describe("SportsTrade OS Enterprise UI, WCAG 2.2 AA, Keyboard, Mobile 360px
       "/store/malta-athletics",
       "/support",
       "/terms",
+      "/track",
       "/usability-lab",
       "/wms",
     ];

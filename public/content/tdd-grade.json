@@ -1,40 +1,40 @@
 {
-  "generatedAtUtc": "2026-12-26T07:31:51.838Z",
+  "generatedAtUtc": "2026-12-26T07:48:14.712Z",
   "overallScore": 100,
   "maxScore": 100,
   "band": "TDD_CERTIFIED",
   "summary": {
-    "apiRoutesTotal": 45,
-    "apiRoutesCovered": 45,
-    "apiRouteLinePct": 89.35,
-    "uiPagesTotal": 23,
-    "uiPagesInE2e": 23,
-    "e2ePassed": 9,
+    "apiRoutesTotal": 59,
+    "apiRoutesCovered": 59,
+    "apiRouteLinePct": 88.85,
+    "uiPagesTotal": 26,
+    "uiPagesInE2e": 26,
+    "e2ePassed": 10,
     "e2eUnexpected": 0,
     "coverage": {
       "lines": {
-        "total": 8196,
-        "covered": 7435,
+        "total": 10281,
+        "covered": 9314,
         "skipped": 0,
-        "pct": 90.71
+        "pct": 90.59
       },
       "statements": {
-        "total": 8196,
-        "covered": 7435,
+        "total": 10281,
+        "covered": 9314,
         "skipped": 0,
-        "pct": 90.71
+        "pct": 90.59
       },
       "functions": {
-        "total": 224,
-        "covered": 213,
+        "total": 274,
+        "covered": 261,
         "skipped": 0,
-        "pct": 95.08
+        "pct": 95.25
       },
       "branches": {
-        "total": 1373,
-        "covered": 970,
+        "total": 1669,
+        "covered": 1183,
         "skipped": 0,
-        "pct": 70.64
+        "pct": 70.88
       },
       "branchesTrue": {
         "total": 0,
@@ -51,7 +51,7 @@
       "weight": 25,
       "score": 25,
       "passed": true,
-      "detail": "45/45 routes covered, aggregate line coverage 89.35%",
+      "detail": "59/59 routes covered, aggregate line coverage 88.85%",
       "issues": []
     },
     {
@@ -60,7 +60,7 @@
       "weight": 20,
       "score": 20,
       "passed": true,
-      "detail": "stmts=90.71% lines=90.71% funcs=95.08% branches=70.64%",
+      "detail": "stmts=90.59% lines=90.59% funcs=95.25% branches=70.88%",
       "issues": []
     },
     {
@@ -69,7 +69,7 @@
       "weight": 20,
       "score": 20,
       "passed": true,
-      "detail": "29/30 ST-xxxx codes asserted in tests, 0 missing PROBLEM_COPY",
+      "detail": "33/34 ST-xxxx codes asserted in tests, 0 missing PROBLEM_COPY",
       "issues": [
         "Unasserted codes: ST-3001"
       ]
@@ -80,7 +80,7 @@
       "weight": 12,
       "score": 12,
       "passed": true,
-      "detail": "5 fast-check properties, 7/7 key OpenAPI paths",
+      "detail": "9 fast-check properties, 20/20 key OpenAPI paths",
       "issues": []
     },
     {
@@ -98,7 +98,7 @@
       "weight": 15,
       "score": 15,
       "passed": true,
-      "detail": "23/23 UI pages in E2E, receipt: 9 passed / 0 failed",
+      "detail": "26/26 UI pages in E2E, receipt: 10 passed / 0 failed",
       "issues": []
     }
   ]

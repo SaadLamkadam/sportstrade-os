@@ -24,7 +24,11 @@ export type Permission =
   | "b2c:fraud-screen"
   | "flags:toggle"
   | "undo:restore"
-  | "audit:verify";
+  | "audit:verify"
+  | "commerce:promotions"
+  | "pos:operate"
+  | "finance:manage"
+  | "integrations:manage";
 
 const ROLE_PERMISSIONS: Record<TradeRole, Permission[]> = {
   admin: [
@@ -51,6 +55,10 @@ const ROLE_PERMISSIONS: Record<TradeRole, Permission[]> = {
     "flags:toggle",
     "undo:restore",
     "audit:verify",
+    "commerce:promotions",
+    "pos:operate",
+    "finance:manage",
+    "integrations:manage",
   ],
   buyer: [
     "inventory:read",
@@ -60,6 +68,7 @@ const ROLE_PERMISSIONS: Record<TradeRole, Permission[]> = {
     "replenishment:optimize",
     "orders:read",
     "audit:verify",
+    "finance:manage",
   ],
   warehouse: [
     "inventory:read",
@@ -72,6 +81,7 @@ const ROLE_PERMISSIONS: Record<TradeRole, Permission[]> = {
     "wms:pick-pack",
     "returns:grade",
     "audit:verify",
+    "pos:operate",
   ],
   retailer: [
     "inventory:read",
@@ -81,6 +91,7 @@ const ROLE_PERMISSIONS: Record<TradeRole, Permission[]> = {
     "returns:request",
     "b2c:fraud-screen",
     "audit:verify",
+    "pos:operate",
   ],
 };
 

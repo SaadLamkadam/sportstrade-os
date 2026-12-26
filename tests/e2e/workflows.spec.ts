@@ -58,4 +58,16 @@ test.describe("SportsTrade OS Multi-Step Functional User Journeys", () => {
     await page.goto("/support");
     await expect(page.locator("main")).toContainText("Transactional Email Outbox");
   });
+
+  test("W5. Finance balanced trial balance, self-service tracking, and POS register", async ({ page }) => {
+    await page.goto("/finance");
+    await expect(page.locator("main")).toContainText("BALANCED");
+
+    await page.goto("/track");
+    await page.getByRole("button", { name: "Find order" }).click();
+    await expect(page.locator("main")).toContainText("OMN-2026-405");
+
+    await page.goto("/pos");
+    await expect(page.locator("main")).toContainText("Z-Read Daily Close");
+  });
 });

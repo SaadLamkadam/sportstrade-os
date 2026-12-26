@@ -84,9 +84,12 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
       items: [
         { href: "/", label: "Overview", icon: LayoutDashboard },
         { href: "/shops", label: "Shops & Storefronts", icon: ShoppingBag },
+        { href: "/pos", label: "Outlet & Store POS", icon: Store },
         { href: "/orders", label: "Orders & Invoicing", icon: ClipboardList },
+        { href: "/track", label: "Order Tracking & RMA", icon: Search },
         { href: "/imports", label: "Incoming Ships", icon: Ship },
         { href: "/b2b", label: "Wholesale & Credit", icon: Store },
+        { href: "/finance", label: "Finance & Promos", icon: ClipboardList },
       ],
     },
     {

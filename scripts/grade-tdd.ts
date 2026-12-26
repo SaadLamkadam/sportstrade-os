@@ -149,7 +149,28 @@ function main() {
   const openApiSrc = existsSync(join(root, "src/app/api/v1/openapi.json/route.ts"))
     ? readFileSync(join(root, "src/app/api/v1/openapi.json/route.ts"), "utf8")
     : "";
-  const requiredOaPaths = ["/cart", "/checkout", "/outbox", "/analytics", "/orders/transition", "/b2b/payments", "/wms/pick-scan"];
+  const requiredOaPaths = [
+    "/cart",
+    "/checkout",
+    "/outbox",
+    "/analytics",
+    "/orders/transition",
+    "/b2b/payments",
+    "/wms/pick-scan",
+    "/commerce/promotions",
+    "/commerce/gift-cards",
+    "/commerce/bundles",
+    "/commerce/pos",
+    "/commerce/customer-portal",
+    "/finance/ledger",
+    "/finance/three-way-match",
+    "/wms/cartonize",
+    "/wms/cycle-count",
+    "/b2b/price-lists",
+    "/b2b/prebook",
+    "/webhooks",
+    "/api-keys",
+  ];
   const missingOa = requiredOaPaths.filter((p) => !openApiSrc.includes(`"${p}"`));
   const p4Score = Math.round(
     (fcCount >= 4 ? 6 : Math.round((fcCount / 4) * 6)) +

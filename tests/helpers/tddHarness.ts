@@ -7,6 +7,7 @@ import { verifyAuditChain } from "@/lib/domain/auditObservabilityFlags";
 import { ERROR_CATALOG } from "@/lib/domain/errors";
 import { PROBLEM_COPY } from "@/lib/domain/problemCopy";
 import { resetErgonomicsExtensions } from "@/lib/store/ergonomicsOperations";
+import { resetParityState } from "@/lib/store/shopifyParityStore";
 import { getTradeState } from "@/lib/store/tradeStore";
 import type { TradeRole } from "@/lib/domain/inventoryLedger";
 
@@ -28,6 +29,7 @@ export function resetTestWorld(): void {
   g.__sportstradeMemoryOutbox = undefined;
   g.__sportstradeMemoryCarts = undefined;
   resetErgonomicsExtensions();
+  resetParityState();
   clearIdempotencyCache();
   resetRateLimitBuckets();
 }

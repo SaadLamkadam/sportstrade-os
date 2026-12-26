@@ -132,12 +132,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 4756,
+                      "duration": 4984,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-26T07:19:27.331Z",
+                      "startTime": "2026-12-26T07:48:04.001Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -166,12 +166,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 378,
+                      "duration": 344,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-26T07:19:32.492Z",
+                      "startTime": "2026-12-26T07:48:09.302Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -181,7 +181,7 @@
               ],
               "id": "02ce2e9b7ea36560217e-44c4becb610ea37832ad",
               "file": "sportstrade.spec.ts",
-              "line": 59,
+              "line": 62,
               "column": 3
             },
             {
@@ -200,12 +200,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 401,
+                      "duration": 400,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-26T07:19:32.872Z",
+                      "startTime": "2026-12-26T07:48:09.648Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -215,7 +215,7 @@
               ],
               "id": "02ce2e9b7ea36560217e-23f514a2b93cd223148d",
               "file": "sportstrade.spec.ts",
-              "line": 87,
+              "line": 90,
               "column": 3
             },
             {
@@ -234,12 +234,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 206,
+                      "duration": 183,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-26T07:19:33.274Z",
+                      "startTime": "2026-12-26T07:48:10.049Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -249,7 +249,7 @@
               ],
               "id": "02ce2e9b7ea36560217e-92fb864aeed9a1af3f1d",
               "file": "sportstrade.spec.ts",
-              "line": 119,
+              "line": 122,
               "column": 3
             },
             {
@@ -268,12 +268,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 389,
+                      "duration": 331,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-26T07:19:33.482Z",
+                      "startTime": "2026-12-26T07:48:10.233Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -283,7 +283,7 @@
               ],
               "id": "02ce2e9b7ea36560217e-908880728edb198dcd5c",
               "file": "sportstrade.spec.ts",
-              "line": 154,
+              "line": 157,
               "column": 3
             }
           ]
@@ -319,12 +319,12 @@
                       "workerIndex": 1,
                       "parallelIndex": 1,
                       "status": "passed",
-                      "duration": 639,
+                      "duration": 651,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-26T07:19:27.307Z",
+                      "startTime": "2026-12-26T07:48:03.976Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -353,12 +353,12 @@
                       "workerIndex": 1,
                       "parallelIndex": 1,
                       "status": "passed",
-                      "duration": 137,
+                      "duration": 103,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-26T07:19:28.375Z",
+                      "startTime": "2026-12-26T07:48:04.969Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -387,12 +387,12 @@
                       "workerIndex": 1,
                       "parallelIndex": 1,
                       "status": "passed",
-                      "duration": 102,
+                      "duration": 103,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-26T07:19:28.514Z",
+                      "startTime": "2026-12-26T07:48:05.074Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -421,12 +421,12 @@
                       "workerIndex": 1,
                       "parallelIndex": 1,
                       "status": "passed",
-                      "duration": 275,
+                      "duration": 236,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-26T07:19:28.618Z",
+                      "startTime": "2026-12-26T07:48:05.179Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -438,6 +438,40 @@
               "file": "workflows.spec.ts",
               "line": 53,
               "column": 3
+            },
+            {
+              "title": "W5. Finance balanced trial balance, self-service tracking, and POS register",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 216,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-26T07:48:05.417Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "26aa48cee8983222f549-183f07024b2a2e048e07",
+              "file": "workflows.spec.ts",
+              "line": 62,
+              "column": 3
             }
           ]
         }
@@ -446,9 +480,9 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-26T07:19:27.073Z",
-    "duration": 6840.968,
-    "expected": 9,
+    "startTime": "2026-12-26T07:48:03.703Z",
+    "duration": 6888.596,
+    "expected": 10,
     "skipped": 0,
     "unexpected": 0,
     "flaky": 0

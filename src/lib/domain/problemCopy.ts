@@ -126,6 +126,30 @@ export const PROBLEM_COPY: Record<string, ProblemCopyEntry> = {
     nextAction: "Adjust quantity to a multiple of 6 or request an approved broken-pack override.",
     actionHref: "/b2b",
   },
+  "ST-3011": {
+    title: "Promotion code ineligible",
+    plainMessage: "The discount code is unknown, expired, over its usage limit, or does not match the cart rules.",
+    nextAction: "Remove the ineligible code or review active rules on the Finance & Promos page.",
+    actionHref: "/finance",
+  },
+  "ST-3012": {
+    title: "Gift card unavailable or short balance",
+    plainMessage: "The gift card or store-credit voucher is inactive, expired, or lacks sufficient remaining EUR balance.",
+    nextAction: "Lower the redemption amount or check the gift card ledger on Finance & Promos.",
+    actionHref: "/finance",
+  },
+  "ST-3013": {
+    title: "Unbalanced accounting journal",
+    plainMessage: "Every double-entry journal must have at least two lines with total debits equal to total credits.",
+    nextAction: "Adjust the debit and credit amounts until they match to the exact cent.",
+    actionHref: "/finance",
+  },
+  "ST-3014": {
+    title: "3-way AP match variance hold",
+    plainMessage: "Supplier invoice quantity exceeds received GRN goods or unit cost exceeds the 2% tolerance.",
+    nextAction: "Verify the Blind GRN receipt or approve with an audited admin override on Finance & Promos.",
+    actionHref: "/finance",
+  },
   "ST-4002": {
     title: "Validation failed",
     plainMessage: "One or more fields did not pass server-side validation rules.",

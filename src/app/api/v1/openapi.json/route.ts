@@ -73,6 +73,59 @@ export async function GET() {
       "/flags": { post: { summary: "Admin-only feature flag toggle with audit trail" } },
       "/audit/verify": { get: { summary: "Cryptographically verify the immutable SHA-256 audit hash chain" } },
       "/observability": { get: { summary: "Return structured metrics counters and recent W3C trace spans" } },
+      "/commerce/promotions": {
+        get: { summary: "List active promotions and optionally preview discount evaluation" },
+        post: { summary: "Evaluate promo codes (ST-3011) or create new promotion rule" },
+      },
+      "/commerce/gift-cards": {
+        get: { summary: "List gift cards and store-credit voucher ledgers" },
+        post: { summary: "Issue, redeem (ST-3012), or refund RMA store-credit gift card" },
+      },
+      "/commerce/collections": {
+        get: { summary: "List smart and manual storefront collections with live stock counts" },
+        post: { summary: "Create storefront product collection" },
+      },
+      "/commerce/bundles": {
+        get: { summary: "List kitting/bundle BOM definitions, available sets, and waitlist" },
+        post: { summary: "Order bundle with atomic BOM component ledger reservation or join waitlist" },
+      },
+      "/commerce/customer-portal": {
+        get: { summary: "Customer self-service order tracking and article-aware return eligibility" },
+        post: { summary: "Submit pre-screened self-service RMA return request" },
+      },
+      "/commerce/pos": {
+        get: { summary: "List POS registers and live Z-read daily close summaries" },
+        post: { summary: "Execute sandbox in-store/outlet POS sale with stock deduction and journal" },
+      },
+      "/b2b/price-lists": {
+        get: { summary: "List contracted B2B tier price lists and volume break rules" },
+        post: { summary: "Quote volume tier break (enforces ST-2003 margin floor) or create list" },
+      },
+      "/b2b/prebook": {
+        get: { summary: "List seasonal pre-book windows and forward commitments" },
+        post: { summary: "Commit seasonal pre-book order or release commitments for cleared container" },
+      },
+      "/wms/cartonize": { post: { summary: "3D multi-box cartonization with automatic ADR hazmat parcel split" } },
+      "/wms/cycle-count": {
+        get: { summary: "List directed putaway recommendations and blind cycle-count history" },
+        post: { summary: "Record blind cycle count adjustment or query directed putaway bin" },
+      },
+      "/finance/ledger": {
+        get: { summary: "Double-entry accounting sub-ledger, balanced trial balance, and CSV export" },
+        post: { summary: "Post balanced double-entry journal entry (enforces ST-3013)" },
+      },
+      "/finance/three-way-match": {
+        get: { summary: "List POs and 3-way AP match records" },
+        post: { summary: "Match vendor invoice against PO and GRN (enforces ST-3014)" },
+      },
+      "/webhooks": {
+        get: { summary: "List outbound webhook subscriptions and HMAC-SHA256 delivery receipts" },
+        post: { summary: "Subscribe webhook endpoint or dispatch signed test event" },
+      },
+      "/api-keys": {
+        get: { summary: "List SHA-256 hashed tenant API keys" },
+        post: { summary: "Create or revoke tenant API key" },
+      },
     },
     "x-error-catalog": ERROR_CATALOG,
   };
