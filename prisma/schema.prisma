@@ -196,3 +196,118 @@ model ArPaymentAllocation {
   liftedHold    Boolean  @default(false)
   recordedAtUtc DateTime @db.Timestamptz(6)
 }
+
+// ============================================================
+// Milestone 1: Multi-tenant, Idempotency, Sessions, Audit Chain,
+// Webhooks, Cart, and Transactional Email Outbox
+// ============================================================
+
+model Tenant {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  name         String
+  planTier     String   @default("SANDBOX")
+  active       Boolean  @default(true)
+  createdAtUtc DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model IdempotencyRecord {
+  id           String   @id @default(cuid())
+  tenantId     String   @default("valletta-imports")
+  key          String
+  method       String
+  path         String
+  requestHash  String
+  statusCode   Int
+  responseBody Json
+  expiresAtUtc DateTime @db.Timestamptz(6)
+  createdAtUtc DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenantId, key])
+  @@index([expiresAtUtc])
+}
+
+model SessionRecord {
+  id           String   @id @default(cuid())
+  tenantId     String   @default("valletta-imports")
+  userId       String
+  role         TradeRole
+  tokenHash    String   @unique
+  authMode     String
+  expiresAtUtc DateTime @db.Timestamptz(6)
+  createdAtUtc DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([userId, expiresAtUtc])
+}
+
+model AuditChainEntry {
+  id           String   @id @default(cuid())
+  tenantId     String   @default("valletta-imports")
+  seq          Int
+  timestampUtc DateTime @db.Timestamptz(6)
+  actorRole    String
+  action       String
+  entityId     String
+  payloadHash  String
+  prevHash     String
+  entryHash    String   @unique
+
+  @@unique([tenantId, seq])
+  @@index([tenantId, timestampUtc])
+}
+
+model WebhookSubscription {
+  id           String            @id @default(cuid())
+  tenantId     String            @default("valletta-imports")
+  targetUrl    String
+  secretHash   String
+  events       String[]
+  active       Boolean           @default(true)
+  createdAtUtc DateTime          @default(now()) @db.Timestamptz(6)
+  deliveries   WebhookDelivery[]
+
+  @@index([tenantId, active])
+}
+
+model WebhookDelivery {
+  id             String              @id @default(cuid())
+  subscriptionId String
+  subscription   WebhookSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  eventType      String
+  payloadJson    Json
+  signature      String
+  status         String              @default("PENDING")
+  attempts       Int                 @default(0)
+  nextRetryAtUtc DateTime?           @db.Timestamptz(6)
+  lastError      String?
+  createdAtUtc   DateTime            @default(now()) @db.Timestamptz(6)
+
+  @@index([status, nextRetryAtUtc])
+}
+
+model CartRecord {
+  id           String   @id @default(cuid())
+  tenantId     String   @default("valletta-imports")
+  sessionKey   String
+  shopSlug     String
+  priceList    String   @default("RETAIL")
+  linesJson    Json
+  updatedAtUtc DateTime @updatedAt @db.Timestamptz(6)
+
+  @@unique([tenantId, sessionKey, shopSlug])
+}
+
+model TransactionalEmailOutbox {
+  id           String   @id @default(cuid())
+  tenantId     String   @default("valletta-imports")
+  template     String
+  recipient    String
+  subject      String
+  payloadJson  Json
+  status       String   @default("QUEUED")
+  attempts     Int      @default(0)
+  createdAtUtc DateTime @default(now()) @db.Timestamptz(6)
+  sentAtUtc    DateTime? @db.Timestamptz(6)
+
+  @@index([tenantId, status])
+}
