@@ -12,7 +12,7 @@ import {
   type StoredUserRecord,
 } from "@/lib/auth/session";
 import { appendAuditEntry } from "@/lib/domain/auditObservabilityFlags";
-import { nowUtc } from "@/lib/domain/errors";
+import { nowUtc, TradeProblemError } from "@/lib/domain/errors";
 import { getTradeState } from "@/lib/store/tradeStore";
 
 const globalForUsers = globalThis as unknown as {
@@ -163,6 +163,23 @@ export async function POST(req: Request) {
     res.headers.append("Set-Cookie", buildSessionCookieHeader(token));
     return res;
   } catch (err) {
+    if (err instanceof TradeProblemError) {
+      return NextResponse.json(err.toProblemJson("/api/v1/auth/session"), {
+        status: err.status,
+        headers: { "Content-Type": "application/problem+json" },
+      });
+    }
+    if (err instanceof z.ZodError) {
+      return NextResponse.json(
+        {
+          code: "ST-4002",
+          status: 422,
+          title: "VALIDATION_FAILED",
+          detail: err.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "),
+        },
+        { status: 422, headers: { "Content-Type": "application/problem+json" } },
+      );
+    }
     return NextResponse.json(
       { code: "ST-4002", detail: err instanceof Error ? err.message : "Invalid authentication payload." },
       { status: 422 },

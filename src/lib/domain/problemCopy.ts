@@ -95,10 +95,20 @@ export const PROBLEM_COPY: Record<string, ProblemCopyEntry> = {
     plainMessage: "One or more fields did not pass server-side validation rules.",
     nextAction: "Review the highlighted fields and resubmit.",
   },
+  "ST-4004": {
+    title: "Record not found",
+    plainMessage: "The requested order, variant, or record identifier does not exist.",
+    nextAction: "Verify the identifier and return to the list view to pick an active record.",
+  },
   "ST-4008": {
     title: "Duplicate record",
     plainMessage: "A record with this SKU, size, color, or container identifier already exists.",
     nextAction: "Edit the existing record or choose a unique identifier.",
+  },
+  "ST-4009": {
+    title: "Invalid state transition",
+    plainMessage: "This workflow step cannot be skipped from the record's current status.",
+    nextAction: "Complete the preceding required step (for example Pick or Pack) before retrying.",
   },
   "ST-4012": {
     title: "Record changed elsewhere",
@@ -114,6 +124,12 @@ export const PROBLEM_COPY: Record<string, ProblemCopyEntry> = {
     title: "Rate limit reached",
     plainMessage: "Too many write requests were sent in a short window.",
     nextAction: "Wait a few seconds and retry the action.",
+  },
+  "ST-5000": {
+    title: "Unexpected server error",
+    plainMessage: "The server encountered an unexpected error while processing this request.",
+    nextAction: "Retry once and check the Support page if the error persists.",
+    actionHref: "/support",
   },
   "ST-5002": {
     title: "Session secret not configured",

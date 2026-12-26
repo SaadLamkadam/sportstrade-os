@@ -133,10 +133,13 @@ export const ERROR_CATALOG = [
   { code: "ST-3001", status: 422, name: "FRAUD_BLOCK_HOLD", meaning: "B2C checkout held by deterministic chargeback/size-sweep risk shield." },
   { code: "ST-3004", status: 422, name: "CARRIER_LABEL_REQUIRED", meaning: "Carrier label and SSCC-18 are required before marking an order SHIPPED." },
   { code: "ST-4002", status: 422, name: "VALIDATION_FAILED", meaning: "Request payload failed schema or numeric bounds validation." },
+  { code: "ST-4004", status: 404, name: "NOT_FOUND", meaning: "Requested record or order identifier does not exist." },
   { code: "ST-4008", status: 409, name: "DUPLICATE_ENTITY", meaning: "Duplicate SKU-size-color variant or container key already exists." },
+  { code: "ST-4009", status: 409, name: "INVALID_TRANSITION", meaning: "Requested workflow state transition is not permitted from current state." },
   { code: "ST-4012", status: 409, name: "OPTIMISTIC_LOCK_CONFLICT", meaning: "Record was modified by another request (stale stateVersion). Refresh and retry." },
   { code: "ST-4013", status: 413, name: "PAYLOAD_TOO_LARGE", meaning: "Request body exceeds maximum permitted size." },
   { code: "ST-4029", status: 429, name: "RATE_LIMITED", meaning: "Too many mutating requests from this client. Wait and retry." },
+  { code: "ST-5000", status: 500, name: "INTERNAL_ERROR", meaning: "Unexpected server error occurred while processing the request." },
   { code: "ST-5002", status: 503, name: "AUTH_SECRET_NOT_CONFIGURED", meaning: "SPORTSTRADE_SESSION_SECRET is missing in production environment." },
   { code: "ST-5003", status: 503, name: "BILLING_NOT_CONFIGURED", meaning: "Stripe keys or webhook secret are not configured; payment cannot be processed." },
 ] as const;

@@ -303,11 +303,11 @@ export function TradeProvider({ children }: { children: ReactNode }) {
   const signOut = async () => {
     await fetch("/api/v1/auth/session", { method: "DELETE" });
     setSessionInfo(null);
-    setRoleState("admin");
+    setRoleState("retailer");
     if (typeof window !== "undefined") {
-      window.sessionStorage.setItem("sportstrade-role", "admin");
+      window.sessionStorage.setItem("sportstrade-role", "retailer");
     }
-    await refresh("admin");
+    await refresh("retailer");
   };
 
   useEffect(() => {
@@ -332,15 +332,23 @@ export function TradeProvider({ children }: { children: ReactNode }) {
     if (sessionInfo?.authMode === "registered_account") {
       return;
     }
-    setRoleState(next);
-    if (typeof window !== "undefined") {
-      window.sessionStorage.setItem("sportstrade-role", next);
-    }
     void fetch("/api/v1/auth/session", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ action: "switch_demo_role", role: next }),
-    }).then(() => refresh(next));
+    }).then(async (res) => {
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+        setReceipt(JSON.stringify(errBody, null, 2));
+        setStatusMsg(`Role switch failed -> HTTP ${res.status}`);
+        return;
+      }
+      setRoleState(next);
+      if (typeof window !== "undefined") {
+        window.sessionStorage.setItem("sportstrade-role", next);
+      }
+      await refresh(next);
+    });
   };
 
   const cycleTheme = () => {

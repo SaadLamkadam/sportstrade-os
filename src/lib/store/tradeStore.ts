@@ -1521,6 +1521,18 @@ export function transitionOmnichannelOrder(
     return { ok: false as const, code: "ST-4009", detail: result.reason ?? "Invalid transition." };
   }
 
+  // Validate ST-3004 carrier label gate BEFORE mutating order.status.
+  if (result.nextState === "SHIPPED") {
+    const resolvedTracking = meta?.trackingNo?.trim() || order.trackingNo;
+    if (!order.sscc18 || !resolvedTracking) {
+      return {
+        ok: false as const,
+        code: "ST-3004",
+        detail: "Carrier label and SSCC-18 are required before marking an order SHIPPED.",
+      };
+    }
+  }
+
   pushUndoCheckpoint(`Transition ${orderId} to ${result.nextState}`);
   order.status = result.nextState;
   const ts = nowUtc();
@@ -1579,14 +1591,7 @@ export function transitionOmnichannelOrder(
   }
 
   if (result.nextState === "SHIPPED") {
-    const resolvedTracking = meta?.trackingNo?.trim() || order.trackingNo;
-    if (!order.sscc18 || !resolvedTracking) {
-      return {
-        ok: false as const,
-        code: "ST-3004",
-        detail: "Carrier label and SSCC-18 are required before marking an order SHIPPED.",
-      };
-    }
+    const resolvedTracking = meta?.trackingNo?.trim() || order.trackingNo || "";
     order.carrier = meta?.carrier?.trim() || order.carrier || "DHL_EXPRESS_MT";
     order.trackingNo = resolvedTracking;
     order.shippedAtUtc = ts;

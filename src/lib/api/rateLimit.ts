@@ -92,6 +92,10 @@ export async function assertWriteRateLimit(req: Request, scope: string): Promise
   }
 }
 
+export function resetRateLimitBuckets(): void {
+  buckets.clear();
+}
+
 export const MAX_MUTATION_BODY_BYTES = 65_536;
 
 export function assertPayloadSize(req: Request, maxBytes = MAX_MUTATION_BODY_BYTES): void {

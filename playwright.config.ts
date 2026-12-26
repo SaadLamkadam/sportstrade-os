@@ -19,6 +19,11 @@ export default defineConfig({
     ? undefined
     : {
         command: "npm run start -- -p 3000",
+        env: {
+          ...process.env,
+          SPORTSTRADE_SESSION_SECRET:
+            process.env.SPORTSTRADE_SESSION_SECRET || "e2e-playwright-hmac-secret-malta-2026-32chars",
+        },
         url: "http://127.0.0.1:3000",
         reuseExistingServer: !process.env.CI,
         timeout: 60_000,

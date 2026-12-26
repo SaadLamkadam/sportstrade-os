@@ -35,7 +35,23 @@ export async function POST(req: Request) {
       trackingNo: body.trackingNo,
     });
     if (!res.ok) {
-      throw new TradeProblemError("ST-4009", 409, "INVALID_TRANSITION", res.detail ?? "Order transition rejected.");
+      if (res.code === "ST-4004") {
+        throw new TradeProblemError("ST-4004", 404, "NOT_FOUND", res.detail ?? "Order not found.");
+      }
+      if (res.code === "ST-3004") {
+        throw new TradeProblemError(
+          "ST-3004",
+          422,
+          "CARRIER_LABEL_REQUIRED",
+          res.detail ?? "Carrier label and SSCC-18 are required before marking an order SHIPPED.",
+        );
+      }
+      throw new TradeProblemError(
+        res.code || "ST-4009",
+        409,
+        "INVALID_TRANSITION",
+        res.detail ?? "Order transition rejected.",
+      );
     }
     return { ...res, snapshot: buildPublicSnapshot(role) };
   });
