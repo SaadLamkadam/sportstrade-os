@@ -50,6 +50,14 @@ export async function GET() {
       "/returns/request": { post: { summary: "Open order-linked RMA return request" } },
       "/wms/pick-scan": { post: { summary: "Record barcode pick scan and advance order picking" } },
       "/wms/reslot": { post: { summary: "Execute ABC warehouse bin reslotting" } },
+      "/workflows/articles": {
+        get: { summary: "List catalog articles with resolved workflow archetypes, serials, and FEFO lots" },
+        post: { summary: "Complete bespoke customization QC or register lot batches / serial units" },
+      },
+      "/scenarios/cases": {
+        get: { summary: "List the 8 deterministic multi-article case scenarios" },
+        post: { summary: "Execute single or ALL multi-article case scenarios against cloned or live TradeState" },
+      },
       "/orders/transition": { post: { summary: "Transition omnichannel order via XState lifecycle machine (enforces ST-3004 label gate)" } },
       "/scenarios/run": { post: { summary: "Run deterministic counterfactual A/B scenario simulation" } },
       "/usability/evaluate": { get: { summary: "Return 4-persona usability benchmark and Nielsen 10 heuristics report" } },

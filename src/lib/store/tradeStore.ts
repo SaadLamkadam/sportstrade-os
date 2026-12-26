@@ -40,6 +40,16 @@ import {
 import { transitionOrderState, type OrderLifecycleEvent, type OrderLifecycleState } from "@/lib/domain/orderMachine";
 import { buildSandboxLabel } from "@/lib/adapters/carrierAdapter";
 import { evaluateShopOrderPolicy, type ShopChannelType } from "@/lib/domain/policyRulesEngine";
+import {
+  allocateFefoLot,
+  assertArticleRmaRequestAllowed,
+  assertCustomizationPackGate,
+  assertHazmatCarrierAndBin,
+  resolveArticleWorkflowProfile,
+  verifyAndConsumeSerialsForPack,
+  type FefoLotRecord,
+  type SerialUnitRecord,
+} from "@/lib/domain/articleWorkflows";
 
 export interface ShopChannel {
   slug: string;
@@ -85,6 +95,12 @@ export interface OmnichannelOrder {
   shippedAtUtc?: string | null;
   paidAtUtc?: string | null;
   status: OrderLifecycleState;
+  serialNumbers?: string[];
+  allocatedLots?: Array<{ lotNo: string; quantity: number; expiryUtc: string }>;
+  hazmatUnCode?: string | null;
+  customizationSpec?: string | null;
+  customizationQcPassed?: boolean;
+  articleWorkflows?: string[];
   lines: OmnichannelOrderLine[];
   totalUnits: number;
   subtotalExVatEur: string;
@@ -171,6 +187,8 @@ export interface TradeState {
   purchaseOrders: PurchaseOrder[];
   rmas: RmaRecord[];
   customers: CustomerAccount[];
+  serialUnits: SerialUnitRecord[];
+  lotBatches: FefoLotRecord[];
   auditChain: AuditEntry[];
   traceSpans: TraceSpan[];
   metrics: {
@@ -279,6 +297,9 @@ function buildSeedState(): TradeState {
     { sku: "APP-COMP-07", title: "Mediterranean Compression Jersey", category: "Apparel", hsCode: "6110.30.00", size: "M", color: "Navy", warehouseBin: "SL-R03-04", abcZone: "B", unitLandedCostEur: "14.50", msrpExVatEur: "49.00", locationId: "LOC-SLIEMA-RET", ean13: "5350042100544", wholesaleListEur: "31.50", supplierCode: "SUP-PT-02", reorderPoint: 60, moq: 50 },
     { sku: "SWM-GOG-03", title: "Harbor Anti-Fog Swim Goggles", category: "Triathlon", hsCode: "9004.90.00", size: "OS", color: "Clear", warehouseBin: "HF-B04-01", abcZone: "B", unitLandedCostEur: "6.20", msrpExVatEur: "24.00", locationId: "LOC-HAL-FAR", ean13: "5350042100551", wholesaleListEur: "15.40", supplierCode: "SUP-PT-02", reorderPoint: 80, moq: 50 },
     { sku: "RUN-CARB-OUT", title: "Velocity Carbon (Refurb Grade B)", category: "Footwear", hsCode: "6404.11.00", size: "EU 41", color: "Harbor Teal", warehouseBin: "QA-O01-01", abcZone: "C", unitLandedCostEur: "58.40", msrpExVatEur: "111.75", locationId: "LOC-OUTLET-QA", ean13: "5350042100568", wholesaleListEur: "78.00", supplierCode: "SUP-CN-01", reorderPoint: 5, moq: 1 },
+    { sku: "NUT-GEL-24", title: "Mediterranean Isotonic Race Gel 24-Pack", category: "Nutrition", hsCode: "2106.90.98", size: "24x60ml", color: "Citrus", warehouseBin: "HF-FEFO-01", abcZone: "A", unitLandedCostEur: "16.40", msrpExVatEur: "38.00", locationId: "LOC-HAL-FAR", ean13: "5350042100612", wholesaleListEur: "24.50", supplierCode: "SUP-PT-02", reorderPoint: 30, moq: 24, workflowType: "FEFO_EXPIRY_NUTRITION" },
+    { sku: "CYC-CO2-16", title: "Aero 16g Threaded CO2 Inflator Box (UN 1013)", category: "Cycling Hazmat", hsCode: "2811.21.00", size: "Box-20", color: "Steel", warehouseBin: "HF-HZ-01", abcZone: "C", unitLandedCostEur: "12.50", msrpExVatEur: "34.00", locationId: "LOC-HAL-FAR", ean13: "5350042100629", wholesaleListEur: "21.80", supplierCode: "SUP-CN-01", reorderPoint: 20, moq: 10, workflowType: "HAZMAT_PRESSURIZED_LIION" },
+    { sku: "KIT-VAL-26", title: "Valletta FC Custom Sublimated Match Kit", category: "Custom Teamwear", hsCode: "6109.10.00", size: "L", color: "Crimson/Gold", warehouseBin: "HF-CUST-01", abcZone: "B", unitLandedCostEur: "22.00", msrpExVatEur: "79.00", locationId: "LOC-HAL-FAR", ean13: "5350042100636", wholesaleListEur: "51.00", supplierCode: "SUP-PT-02", reorderPoint: 15, moq: 10, workflowType: "BESPOKE_CLUB_CUSTOMIZATION" },
   ];
 
   const ledgerEvents: LedgerEvent[] = [];
@@ -297,6 +318,9 @@ function buildSeedState(): TradeState {
     ["APP-COMP-07", "M", "Navy", "SL-R03-04", 140, 10, 6],
     ["SWM-GOG-03", "OS", "Clear", "HF-B04-01", 210, 12, 8],
     ["RUN-CARB-OUT", "EU 41", "Harbor Teal", "QA-O01-01", 14, 0, 0],
+    ["NUT-GEL-24", "24x60ml", "Citrus", "HF-FEFO-01", 90, 6, 0],
+    ["CYC-CO2-16", "Box-20", "Steel", "HF-HZ-01", 60, 4, 0],
+    ["KIT-VAL-26", "L", "Crimson/Gold", "HF-CUST-01", 48, 4, 0],
   ];
   for (const [sku, size, color, bin, onHand, reserved, allocated] of initStock) {
     appendLedgerEvent(variants, ledgerEvents, {
@@ -766,6 +790,7 @@ function buildSeedState(): TradeState {
       packedAtUtc: "2026-12-23T07:20:00.000Z",
       shippedAtUtc: "2026-12-23T08:05:00.000Z",
       status: "SHIPPED",
+      serialNumbers: ["SN-PAD09-000101", "SN-PAD09-000102"],
       lines: [{ sku: "PAD-PRO-09", size: "OS", color: "Petrol Slate", quantity: 2, unitPriceEur: "189.00", unitCostEur: "64.20" }],
       totalUnits: 2,
       subtotalExVatEur: "378.00",
@@ -884,6 +909,25 @@ function buildSeedState(): TradeState {
     purchaseOrders,
     rmas,
     customers,
+    serialUnits: [
+      { serialNumber: "SN-PAD09-000101", sku: "PAD-PRO-09", status: "SHIPPED", orderId: "OMN-2026-405", registeredAtUtc: seedTime },
+      { serialNumber: "SN-PAD09-000102", sku: "PAD-PRO-09", status: "SHIPPED", orderId: "OMN-2026-405", registeredAtUtc: seedTime },
+      { serialNumber: "SN-PAD09-000103", sku: "PAD-PRO-09", status: "IN_STOCK", orderId: null, registeredAtUtc: seedTime },
+      { serialNumber: "SN-PAD09-000104", sku: "PAD-PRO-09", status: "IN_STOCK", orderId: null, registeredAtUtc: seedTime },
+      { serialNumber: "SN-PAD09-000105", sku: "PAD-PRO-09", status: "IN_STOCK", orderId: null, registeredAtUtc: seedTime },
+      { serialNumber: "SN-PAD09-000106", sku: "PAD-PRO-09", status: "IN_STOCK", orderId: null, registeredAtUtc: seedTime },
+      { serialNumber: "SN-PAD09-000107", sku: "PAD-PRO-09", status: "IN_STOCK", orderId: null, registeredAtUtc: seedTime },
+      { serialNumber: "SN-PAD09-000108", sku: "PAD-PRO-09", status: "IN_STOCK", orderId: null, registeredAtUtc: seedTime },
+      { serialNumber: "SN-PAD11-000201", sku: "PAD-CTRL-11", status: "IN_STOCK", orderId: null, registeredAtUtc: seedTime },
+      { serialNumber: "SN-PAD11-000202", sku: "PAD-CTRL-11", status: "IN_STOCK", orderId: null, registeredAtUtc: seedTime },
+      { serialNumber: "SN-PAD11-000203", sku: "PAD-CTRL-11", status: "IN_STOCK", orderId: null, registeredAtUtc: seedTime },
+      { serialNumber: "SN-PAD11-000204", sku: "PAD-CTRL-11", status: "IN_STOCK", orderId: null, registeredAtUtc: seedTime },
+    ],
+    lotBatches: [
+      { lotNo: "LOT-NUT-2026-EXPIRED", sku: "NUT-GEL-24", expiryUtc: "2026-11-15T00:00:00.000Z", availableQty: 6, receivedAtUtc: seedTime },
+      { lotNo: "LOT-NUT-2026-SHORT", sku: "NUT-GEL-24", expiryUtc: "2027-01-07T00:00:00.000Z", availableQty: 18, receivedAtUtc: seedTime },
+      { lotNo: "LOT-NUT-2027-FRESH", sku: "NUT-GEL-24", expiryUtc: "2027-09-30T00:00:00.000Z", availableQty: 60, receivedAtUtc: seedTime },
+    ],
     auditChain,
     traceSpans: [],
     metrics: {
@@ -1509,7 +1553,16 @@ export function transitionOmnichannelOrder(
   actorRole: string,
   orderId: string,
   event: OrderLifecycleEvent,
-  meta?: { boxCount?: number; weightKg?: number; carrier?: string; trackingNo?: string },
+  meta?: {
+    boxCount?: number;
+    weightKg?: number;
+    carrier?: string;
+    trackingNo?: string;
+    serialNumbers?: string[];
+    customizationSpec?: string;
+    customizationQcPassed?: boolean;
+    channel?: "B2B" | "B2C";
+  },
 ) {
   const s = getTradeState();
   const order = s.orders.find((o) => o.id === orderId);
@@ -1521,7 +1574,68 @@ export function transitionOmnichannelOrder(
     return { ok: false as const, code: "ST-4009", detail: result.reason ?? "Invalid transition." };
   }
 
-  // Validate ST-3004 carrier label gate BEFORE mutating order.status.
+  // Per-article workflow gates enforced BEFORE mutating order.status.
+  const orderProfiles = order.lines.map((l) => {
+    const v = findVariantCaseInsensitive(s.variants, l.sku, l.size, l.color);
+    return {
+      line: l,
+      variant: v,
+      profile: resolveArticleWorkflowProfile({ sku: l.sku, category: v?.category, hsCode: v?.hsCode, workflowType: v?.workflowType }),
+    };
+  });
+
+  if (result.nextState === "PICKING") {
+    const effChannel: "B2B" | "B2C" = meta?.channel ?? (order.channel === "B2B_PORTAL" ? "B2B" : "B2C");
+    const pendingAlloc: Array<{ lotNo: string; quantity: number; expiryUtc: string }> = [];
+    for (const item of orderProfiles) {
+      if (item.profile.requiresFefoLotExpiry && (!order.allocatedLots || order.allocatedLots.length === 0)) {
+        try {
+          const lots = allocateFefoLot(s.lotBatches, item.line.sku, item.line.quantity, effChannel, "2026-12-26T00:00:00.000Z");
+          pendingAlloc.push(...lots);
+        } catch (err) {
+          if (err instanceof TradeProblemError) {
+            return { ok: false as const, code: err.code, detail: err.detail };
+          }
+          throw err;
+        }
+      }
+    }
+    if (pendingAlloc.length > 0) {
+      order.allocatedLots = pendingAlloc;
+    }
+  }
+
+  if (result.nextState === "PACKED") {
+    for (const item of orderProfiles) {
+      try {
+        assertCustomizationPackGate(
+          item.profile,
+          meta?.customizationSpec ?? order.customizationSpec,
+          meta?.customizationQcPassed ?? order.customizationQcPassed,
+        );
+        if (item.profile.requiresSerialTracking && meta?.serialNumbers !== undefined) {
+          order.serialNumbers = verifyAndConsumeSerialsForPack(
+            s.serialUnits,
+            item.line.sku,
+            item.line.quantity,
+            meta.serialNumbers,
+            order.id,
+          );
+        }
+        if (item.profile.hazmatUnCode) {
+          assertHazmatCarrierAndBin(item.profile, meta?.carrier ?? null, item.variant?.warehouseBin ?? null);
+          order.hazmatUnCode = item.profile.hazmatUnCode;
+        }
+      } catch (err) {
+        if (err instanceof TradeProblemError) {
+          return { ok: false as const, code: err.code, detail: err.detail };
+        }
+        throw err;
+      }
+    }
+  }
+
+  // Validate ST-3004 carrier label gate & ST-3008 hazmat carrier BEFORE mutating order.status.
   if (result.nextState === "SHIPPED") {
     const resolvedTracking = meta?.trackingNo?.trim() || order.trackingNo;
     if (!order.sscc18 || !resolvedTracking) {
@@ -1530,6 +1644,16 @@ export function transitionOmnichannelOrder(
         code: "ST-3004",
         detail: "Carrier label and SSCC-18 are required before marking an order SHIPPED.",
       };
+    }
+    for (const item of orderProfiles) {
+      try {
+        assertHazmatCarrierAndBin(item.profile, meta?.carrier ?? order.carrier ?? null, null);
+      } catch (err) {
+        if (err instanceof TradeProblemError) {
+          return { ok: false as const, code: err.code, detail: err.detail };
+        }
+        throw err;
+      }
     }
   }
 
@@ -1569,16 +1693,20 @@ export function transitionOmnichannelOrder(
     order.packedAtUtc = ts;
     order.packedBoxCount = Math.max(1, Math.floor(Number(meta?.boxCount ?? 1)));
     order.packedWeightKg = Math.max(0.1, Math.round(Number(meta?.weightKg ?? 1.5) * 10) / 10);
+    const hasHazmat = orderProfiles.some((item) => Boolean(item.profile.hazmatUnCode));
+    const defaultCarrierCode = hasHazmat ? "EU_ROAD_FREIGHT" : "DHL_EXPRESS_MT";
     const label = buildSandboxLabel({
       orderId: order.id,
       destinationCountryIso: "MT",
       weightKg: order.packedWeightKg,
-      carrierCode: "DHL_EXPRESS_MT",
+      carrierCode: defaultCarrierCode,
     });
     order.sscc18 = label.sscc18;
     order.carrier = meta?.carrier?.trim() || order.carrier || label.carrierCode;
     order.trackingNo = meta?.trackingNo?.trim() || order.trackingNo || label.trackingNumber;
     order.pickedLineKeys = order.lines.map((l) => `${l.sku}|${l.size}|${l.color}`);
+    if (meta?.customizationSpec) order.customizationSpec = meta.customizationSpec;
+    if (meta?.customizationQcPassed !== undefined) order.customizationQcPassed = meta.customizationQcPassed;
   }
 
   if (result.nextState === "INVOICED" && !order.invoiceNo) {
@@ -1633,6 +1761,7 @@ export function createOrderRma(
     color: string;
     quantity: number;
     reason: string;
+    serialNumber?: string;
   },
 ): RmaRecord {
   const s = getTradeState();
@@ -1671,6 +1800,15 @@ export function createOrderRma(
   if (reason.length < 4) {
     throw new TradeProblemError("ST-4002", 422, "VALIDATION_FAILED", "Return reason must be at least 4 characters.");
   }
+
+  const variantMeta = findVariantCaseInsensitive(s.variants, line.sku, line.size, line.color);
+  const profile = resolveArticleWorkflowProfile({
+    sku: line.sku,
+    category: variantMeta?.category,
+    hsCode: variantMeta?.hsCode,
+    workflowType: variantMeta?.workflowType,
+  });
+  assertArticleRmaRequestAllowed(profile, reason, s.serialUnits, order.id, line.sku, input.serialNumber);
 
   const rma: RmaRecord = {
     id: `RMA-2026-${Math.floor(810 + s.rmas.length + Math.random() * 90)}`,

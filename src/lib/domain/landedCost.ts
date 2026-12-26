@@ -39,6 +39,41 @@ export const TARIC_RULES: Record<string, HsTaricRule> = {
     ftaPreferentialRate: "0.0000",
     ftaOriginLabel: "EU-Origin (Portugal Feeder)",
   },
+  "2106.90.98": {
+    hsCode: "2106.90.98",
+    description: "Isotonic sports nutrition gels and food preparations",
+    thirdCountryDutyRate: "0.1280",
+    ftaPreferentialRate: "0.0000",
+    ftaOriginLabel: "EU-Origin / Health Cert CHED-D",
+  },
+  "2811.21.00": {
+    hsCode: "2811.21.00",
+    description: "Carbon dioxide pressurized cycling cartridges (UN 1013)",
+    thirdCountryDutyRate: "0.0550",
+    ftaPreferentialRate: "0.0000",
+    ftaOriginLabel: "ADR / IMDG Dangerous Goods",
+  },
+  "6109.10.00": {
+    hsCode: "6109.10.00",
+    description: "Custom sublimated teamwear jerseys",
+    thirdCountryDutyRate: "0.1200",
+    ftaPreferentialRate: "0.0000",
+    ftaOriginLabel: "EU-Vietnam / Turkey ATR (EUR.1)",
+  },
+  "6110.30.00": {
+    hsCode: "6110.30.00",
+    description: "Synthetic compression apparel",
+    thirdCountryDutyRate: "0.1200",
+    ftaPreferentialRate: "0.0000",
+    ftaOriginLabel: "EU-Origin (Portugal Feeder)",
+  },
+  "9004.90.00": {
+    hsCode: "9004.90.00",
+    description: "Anti-fog swim goggles and protective eyewear",
+    thirdCountryDutyRate: "0.0290",
+    ftaPreferentialRate: "0.0000",
+    ftaOriginLabel: "Standard EU MFN",
+  },
 };
 
 const FX_TO_EUR: Record<FxScenario, string> = {

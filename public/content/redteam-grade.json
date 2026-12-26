@@ -1,6 +1,6 @@
 {
   "audit": {
-    "generatedAtUtc": "2026-12-26T07:19:51.112Z",
+    "generatedAtUtc": "2026-12-26T07:31:52.566Z",
     "p0Passed": 12,
     "p0Total": 12,
     "totalProbesPassed": 18,
@@ -32,7 +32,7 @@
         "label": "4-bucket math (OnHand - Reserved - Allocated = Available)",
         "severity": "P0",
         "passed": true,
-        "evidence": "14/14 variants reconciled; allocated visible=true."
+        "evidence": "17/17 variants reconciled; allocated visible=true."
       },
       {
         "id": "P0_RBAC_ENFORCEMENT",
@@ -81,7 +81,7 @@
         "label": "Catalog, multi-location, PO, CRM & RMA depth",
         "severity": "P0",
         "passed": true,
-        "evidence": "14 SKUs, 3 locations, 3 POs, 6 customers, 3 RMAs."
+        "evidence": "17 SKUs, 3 locations, 3 POs, 6 customers, 3 RMAs."
       },
       {
         "id": "P0_AUDIT_HASH_CHAIN_VALID",

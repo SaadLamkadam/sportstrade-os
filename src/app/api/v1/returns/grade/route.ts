@@ -2,7 +2,11 @@ import { z } from "zod";
 import { handleTradeRoute } from "@/lib/api/http";
 import { assertRolePermission } from "@/lib/auth/rbac";
 import { resolveRequestRole } from "@/lib/auth/session";
-import { gradeReturnItem } from "@/lib/domain/wmsReturns";
+import {
+  assertArticleReturnGradeAllowed,
+  buildArticleGradeDecision,
+  resolveArticleWorkflowProfile,
+} from "@/lib/domain/articleWorkflows";
 import { appendLedgerEvent } from "@/lib/domain/inventoryLedger";
 import { appendAuditEntry } from "@/lib/domain/auditObservabilityFlags";
 import { buildPublicSnapshot, creditOutletRefurbPool, getTradeState } from "@/lib/store/tradeStore";
@@ -14,6 +18,7 @@ const BodySchema = z.object({
   color: z.string().default("Harbor Teal"),
   quantity: z.number().int().positive().default(2),
   grade: z.enum(["GRADE_A_RESTOCK", "GRADE_B_REFURBISH", "GRADE_C_DEFECT_CLAIM", "GRADE_D_WRITEOFF"]),
+  hygieneSealIntact: z.boolean().optional(),
 });
 
 export async function POST(req: Request) {
@@ -28,7 +33,16 @@ export async function POST(req: Request) {
     const color = matchedRma?.color ?? parsed.color;
     const qty = matchedRma?.quantity ?? parsed.quantity;
 
-    const decision = gradeReturnItem(parsed.rmaNumber, parsed.grade, qty, "58.40");
+    const variant = state.variants.find((v) => v.sku.toUpperCase() === sku.toUpperCase()) ?? state.variants[0];
+    const profile = resolveArticleWorkflowProfile({
+      sku,
+      category: variant?.category,
+      hsCode: variant?.hsCode,
+      workflowType: variant?.workflowType,
+    });
+    assertArticleReturnGradeAllowed(profile, parsed.grade, { hygieneSealIntact: parsed.hygieneSealIntact });
+
+    const decision = buildArticleGradeDecision(profile, parsed.rmaNumber, parsed.grade, qty, variant.unitLandedCostEur);
     if (matchedRma) {
       matchedRma.status = "GRADED_CLOSED";
       if (parsed.grade !== "GRADE_D_WRITEOFF") {

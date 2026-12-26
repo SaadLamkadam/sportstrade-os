@@ -48,6 +48,7 @@ export interface VariantStockProjection {
   supplierCode?: string;
   reorderPoint?: number;
   moq?: number;
+  workflowType?: string;
   onHand: number;
   reserved: number;
   allocated: number;
@@ -71,6 +72,7 @@ export interface VariantKeyMeta {
   supplierCode?: string;
   reorderPoint?: number;
   moq?: number;
+  workflowType?: string;
 }
 
 export function variantKey(sku: string, size: string, color: string): string {

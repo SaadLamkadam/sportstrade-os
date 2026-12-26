@@ -11,6 +11,7 @@ const BodySchema = z.object({
   color: z.string().min(1),
   quantity: z.number().int().positive(),
   reason: z.string().min(4),
+  serialNumber: z.string().optional(),
 });
 
 export async function POST(req: Request) {

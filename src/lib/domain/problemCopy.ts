@@ -90,6 +90,42 @@ export const PROBLEM_COPY: Record<string, ProblemCopyEntry> = {
     nextAction: "Pack the order or generate its 4x6 carrier label first.",
     actionHref: "/wms",
   },
+  "ST-3005": {
+    title: "Serial number verification required",
+    plainMessage: "Serialized carbon gear requires valid IN_STOCK unit serials at packing and matching shipped serials on return.",
+    nextAction: "Scan or enter valid unit serial numbers from the serial registry.",
+    actionHref: "/orders",
+  },
+  "ST-3006": {
+    title: "Hygiene or food restock blocked",
+    plainMessage: "Unsealed skin-contact apparel and ingestible nutrition cannot return to GRADE_A_RESTOCK sellable stock.",
+    nextAction: "Grade unsealed hygiene items to GRADE_B_REFURBISH or nutrition to defect claim/write-off.",
+    actionHref: "/wms",
+  },
+  "ST-3007": {
+    title: "Insufficient FEFO shelf-life stock",
+    plainMessage: "Available non-expired lots do not meet minimum remaining shelf life (30 days B2B, 7 days B2C).",
+    nextAction: "Receive a fresher batch lot or fulfill through a shorter-horizon channel.",
+    actionHref: "/inventory",
+  },
+  "ST-3008": {
+    title: "Hazmat storage or carrier violation",
+    plainMessage: "Pressurized CO2 / dangerous goods require segregated HF-HZ-* bins and surface ADR/IMDG carriers.",
+    nextAction: "Select EU_ROAD_FREIGHT or MT_LOCAL_COURIER and keep stock in an HF-HZ-* bin.",
+    actionHref: "/wms",
+  },
+  "ST-3009": {
+    title: "Customization gate active",
+    plainMessage: "Bespoke customized club kits require completed heat-press QC before packing and block buyer-remorse RMAs.",
+    nextAction: "Complete customization QC on the order page or file only verified defect claims.",
+    actionHref: "/orders",
+  },
+  "ST-3010": {
+    title: "B2B footwear prepack violation",
+    plainMessage: "Size-curve wholesale footwear orders must match the carton case-pack multiple of 6 pairs.",
+    nextAction: "Adjust quantity to a multiple of 6 or request an approved broken-pack override.",
+    actionHref: "/b2b",
+  },
   "ST-4002": {
     title: "Validation failed",
     plainMessage: "One or more fields did not pass server-side validation rules.",

@@ -8,6 +8,7 @@ import {
   evaluateCreditExposure,
 } from "@/lib/domain/b2bCreditPricing";
 import { appendAuditEntry } from "@/lib/domain/auditObservabilityFlags";
+import { assertB2bPrepackCompliance, resolveArticleWorkflowProfile } from "@/lib/domain/articleWorkflows";
 import { nowUtc } from "@/lib/domain/errors";
 import { buildPublicSnapshot, getTradeState } from "@/lib/store/tradeStore";
 
@@ -19,6 +20,8 @@ const BodySchema = z.object({
   earlySettlementRebateRate: z.string().default("0.02"),
   coopMarketingAllowanceRate: z.string().default("0.03"),
   freightSubsidyEur: z.string().default("2.50"),
+  enforcePrepack: z.boolean().optional(),
+  allowBrokenPackOverride: z.boolean().optional(),
 });
 
 export async function POST(req: Request) {
@@ -28,11 +31,20 @@ export async function POST(req: Request) {
     const parsed = BodySchema.parse(await req.json());
     const state = getTradeState();
     const account = state.retailers.find((r) => r.accountCode === parsed.accountCode) ?? state.retailers[0];
+    const variant = state.variants.find((v) => v.sku.toUpperCase() === parsed.sku.trim().toUpperCase()) ?? state.variants[0];
+    const profile = resolveArticleWorkflowProfile({
+      sku: variant.sku,
+      category: variant.category,
+      hsCode: variant.hsCode,
+      workflowType: variant.workflowType,
+    });
+    assertB2bPrepackCompliance(profile, parsed.quantity, parsed.enforcePrepack, parsed.allowBrokenPackOverride);
+
     const strictV2 = state.flags.find((f) => f.key === "strict_margin_guardrail_v2")?.enabled ?? false;
     const waterfall = computePriceWaterfall({
-      msrpExVatEur: "149.00",
-      wholesaleListEur: "96.00",
-      unitLandedCostEur: "58.40",
+      msrpExVatEur: variant.msrpExVatEur,
+      wholesaleListEur: variant.wholesaleListEur ?? "96.00",
+      unitLandedCostEur: variant.unitLandedCostEur,
       volumeDiscountRate: parsed.volumeDiscountRate,
       earlySettlementRebateRate: parsed.earlySettlementRebateRate,
       coopMarketingAllowanceRate: parsed.coopMarketingAllowanceRate,

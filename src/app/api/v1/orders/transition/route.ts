@@ -15,6 +15,10 @@ export async function POST(req: Request) {
       weightKg?: number;
       carrier?: string;
       trackingNo?: string;
+      serialNumbers?: string[];
+      customizationSpec?: string;
+      customizationQcPassed?: boolean;
+      channel?: "B2B" | "B2C";
     };
 
     if (body.event === "APPROVE_ORDER" || body.event === "CANCEL_ORDER") {
@@ -33,18 +37,17 @@ export async function POST(req: Request) {
       weightKg: body.weightKg,
       carrier: body.carrier,
       trackingNo: body.trackingNo,
+      serialNumbers: body.serialNumbers,
+      customizationSpec: body.customizationSpec,
+      customizationQcPassed: body.customizationQcPassed,
+      channel: body.channel,
     });
     if (!res.ok) {
       if (res.code === "ST-4004") {
         throw new TradeProblemError("ST-4004", 404, "NOT_FOUND", res.detail ?? "Order not found.");
       }
-      if (res.code === "ST-3004") {
-        throw new TradeProblemError(
-          "ST-3004",
-          422,
-          "CARRIER_LABEL_REQUIRED",
-          res.detail ?? "Carrier label and SSCC-18 are required before marking an order SHIPPED.",
-        );
+      if (res.code && res.code.startsWith("ST-30")) {
+        throw new TradeProblemError(res.code, 422, "ARTICLE_WORKFLOW_GATE", res.detail ?? "Workflow gate blocked transition.");
       }
       throw new TradeProblemError(
         res.code || "ST-4009",
