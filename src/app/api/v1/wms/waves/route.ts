@@ -21,6 +21,6 @@ export async function POST(req: Request) {
       totalLines: wave.totalLines,
       travelReductionPct: wave.travelReductionPct,
     });
-    return { wave, snapshot: buildPublicSnapshot() };
+    return { wave, snapshot: buildPublicSnapshot(role) };
   });
 }

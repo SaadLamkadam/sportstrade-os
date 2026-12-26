@@ -3,6 +3,7 @@ import { z } from "zod";
 import { handleTradeRoute } from "@/lib/api/http";
 import { assertRolePermission, } from "@/lib/auth/rbac";
 import { appendAuditEntry } from "@/lib/domain/auditObservabilityFlags";
+import { TradeProblemError } from "@/lib/domain/errors";
 import { buildPublicSnapshot, getTradeState } from "@/lib/store/tradeStore";
 
 const BodySchema = z.object({
@@ -18,7 +19,7 @@ export async function POST(req: Request) {
     const state = getTradeState();
     const quote = state.quotes.find((q) => q.id === parsed.quoteId);
     if (!quote) {
-      throw new Error(`Quote ${parsed.quoteId} not found.`);
+      throw new TradeProblemError("ST-4004", 404, "NOT_FOUND", `Quote ${parsed.quoteId} not found.`);
     }
     quote.status = "APPROVED_BY_ADMIN";
     quote.approvedByRole = role;
@@ -28,6 +29,6 @@ export async function POST(req: Request) {
       reason: parsed.reason,
       pocketMarginPct: quote.pocketMarginPct,
     });
-    return { approved: true, quote, snapshot: buildPublicSnapshot() };
+    return { approved: true, quote, snapshot: buildPublicSnapshot(role) };
   });
 }

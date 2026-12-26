@@ -51,6 +51,6 @@ export async function POST(req: Request) {
       riskScore: result.riskScore,
       reasons: result.reasons,
     });
-    return { result, snapshot: buildPublicSnapshot() };
+    return { result, snapshot: buildPublicSnapshot(role) };
   });
 }

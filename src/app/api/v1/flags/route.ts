@@ -3,7 +3,7 @@ import { z } from "zod";
 import { handleTradeRoute } from "@/lib/api/http";
 import { assertRolePermission, } from "@/lib/auth/rbac";
 import { appendAuditEntry } from "@/lib/domain/auditObservabilityFlags";
-import { nowUtc } from "@/lib/domain/errors";
+import { nowUtc, TradeProblemError } from "@/lib/domain/errors";
 import { buildPublicSnapshot, getTradeState } from "@/lib/store/tradeStore";
 
 const BodySchema = z.object({
@@ -19,13 +19,13 @@ export async function POST(req: Request) {
     const state = getTradeState();
     const flag = state.flags.find((f) => f.key === parsed.key);
     if (!flag) {
-      throw new Error(`Flag "${parsed.key}" not found.`);
+      throw new TradeProblemError("ST-4004", 404, "NOT_FOUND", `Flag "${parsed.key}" not found.`);
     }
     flag.enabled = parsed.enabled;
     flag.updatedAtUtc = nowUtc();
     appendAuditEntry(state.auditChain, role, "FEATURE_FLAG_UPDATED", flag.key, {
       enabled: flag.enabled,
     });
-    return { flag, snapshot: buildPublicSnapshot() };
+    return { flag, snapshot: buildPublicSnapshot(role) };
   });
 }

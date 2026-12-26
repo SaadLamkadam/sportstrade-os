@@ -22,8 +22,8 @@ export async function POST(req: NextRequest) {
   });
 
   if (!res.ok) {
-    return NextResponse.json({ ...res, snapshot: buildPublicSnapshot() }, { status: 422 });
+    return NextResponse.json({ ...res, snapshot: buildPublicSnapshot(role) }, { status: 422 });
   }
 
-  return NextResponse.json({ ...res, snapshot: buildPublicSnapshot() });
+  return NextResponse.json({ ...res, snapshot: buildPublicSnapshot(role) });
 }

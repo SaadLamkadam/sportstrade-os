@@ -1,0 +1,105 @@
+{
+  "generatedAtUtc": "2026-12-26T07:19:34.247Z",
+  "overallScore": 100,
+  "maxScore": 100,
+  "band": "TDD_CERTIFIED",
+  "summary": {
+    "apiRoutesTotal": 43,
+    "apiRoutesCovered": 43,
+    "apiRouteLinePct": 89.16,
+    "uiPagesTotal": 23,
+    "uiPagesInE2e": 23,
+    "e2ePassed": 9,
+    "e2eUnexpected": 0,
+    "coverage": {
+      "lines": {
+        "total": 6975,
+        "covered": 6310,
+        "skipped": 0,
+        "pct": 90.46
+      },
+      "statements": {
+        "total": 6975,
+        "covered": 6310,
+        "skipped": 0,
+        "pct": 90.46
+      },
+      "functions": {
+        "total": 206,
+        "covered": 195,
+        "skipped": 0,
+        "pct": 94.66
+      },
+      "branches": {
+        "total": 1156,
+        "covered": 787,
+        "skipped": 0,
+        "pct": 68.07
+      },
+      "branchesTrue": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 100
+      }
+    }
+  },
+  "pillars": [
+    {
+      "id": "API_ROUTE_COVERAGE",
+      "name": "API Route Handler Coverage & Zero-Untested-Route Gate",
+      "weight": 25,
+      "score": 25,
+      "passed": true,
+      "detail": "43/43 routes covered, aggregate line coverage 89.16%",
+      "issues": []
+    },
+    {
+      "id": "LIB_V8_COVERAGE",
+      "name": "Domain, Store, Auth, Billing & OSS V8 Coverage",
+      "weight": 20,
+      "score": 20,
+      "passed": true,
+      "detail": "stmts=90.46% lines=90.46% funcs=94.66% branches=68.07%",
+      "issues": []
+    },
+    {
+      "id": "ERROR_CATALOG_CONTRACTS",
+      "name": "Adversarial & Error-Catalog Contract Coverage",
+      "weight": 20,
+      "score": 20,
+      "passed": true,
+      "detail": "23/24 ST-xxxx codes asserted in tests, 0 missing PROBLEM_COPY",
+      "issues": [
+        "Unasserted codes: ST-3001"
+      ]
+    },
+    {
+      "id": "PROPERTY_AND_OPENAPI",
+      "name": "Property-Based (fast-check) & OpenAPI 3.1 Parity",
+      "weight": 12,
+      "score": 12,
+      "passed": true,
+      "detail": "4 fast-check properties, 7/7 key OpenAPI paths",
+      "issues": []
+    },
+    {
+      "id": "POSTGRES_TRIGGER_INTEGRATION",
+      "name": "PostgreSQL Persistence & ST-1009 Trigger Integration",
+      "weight": 8,
+      "score": 8,
+      "passed": true,
+      "detail": "Real PostgreSQL 17 migration & append-only triggers tested",
+      "issues": []
+    },
+    {
+      "id": "E2E_AND_WCAG",
+      "name": "Full-App Browser E2E & WCAG 2.2 AA Verification",
+      "weight": 15,
+      "score": 15,
+      "passed": true,
+      "detail": "23/23 UI pages in E2E, receipt: 9 passed / 0 failed",
+      "issues": []
+    }
+  ]
+}

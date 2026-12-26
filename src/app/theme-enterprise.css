@@ -15,6 +15,7 @@
   --bs-border-color: #cfd8e3;
   --bs-card-bg: #ffffff;
   --bs-primary: #1d4ed8;
+  --brand-strong: #0f2744;
   --bs-primary-rgb: 29, 78, 216;
   --bs-link-color: #1d4ed8;
   --bs-link-color-rgb: 29, 78, 216;
@@ -48,6 +49,19 @@
   --st-amber-solid: #b45309;
   --st-neutral-bg: #e2e8f0;
   --st-neutral-fg: #1e293b;
+}
+
+a[class*="brand-strong"],
+button[class*="brand-strong"] {
+  background-color: #0f2744 !important;
+  color: #ffffff !important;
+  padding: 0.5rem 1rem;
+  border-radius: 0.375rem;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
 }
 
 [data-bs-theme="dark"] {

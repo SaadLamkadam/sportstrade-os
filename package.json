@@ -19,6 +19,7 @@
     "test:e2e": "playwright test",
     "grade:saas": "tsx scripts/grade-saas.ts",
     "grade:redteam": "tsx scripts/grade-redteam.ts",
+    "grade:tdd": "tsx scripts/grade-tdd.ts --strict",
     "check:credibility": "tsx scripts/credibility-check.ts",
     "simulate:kpis": "tsx scripts/simulate-kpis.ts",
     "forecast:backtest": "tsx scripts/forecast-backtest.ts",

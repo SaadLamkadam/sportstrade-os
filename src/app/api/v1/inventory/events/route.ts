@@ -48,6 +48,6 @@ export async function POST(req: Request) {
         idempotencyKey,
       });
     }
-    return { replayed: res.replayed, event: res.event, projection: res.projection, snapshot: buildPublicSnapshot() };
+    return { replayed: res.replayed, event: res.event, projection: res.projection, snapshot: buildPublicSnapshot(role) };
   });
 }

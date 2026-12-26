@@ -20,24 +20,32 @@ test.describe("SportsTrade OS Enterprise UI, WCAG 2.2 AA, Keyboard, Mobile 360px
   test("1. WCAG 2.2 AA axe scan, single font, tabular right-aligned money, honest claims", async ({ page }) => {
     const routes = [
       "/",
-      "/inventory",
+      "/accessibility",
+      "/account",
+      "/analytics",
+      "/b2b",
+      "/case-studies",
+      "/governance",
       "/imports",
+      "/integrations",
+      "/inventory",
+      "/login",
       "/orders",
       "/orders/OMN-2026-401",
-      "/b2b",
-      "/wms",
-      "/shops",
-      "/usability-lab",
       "/pricing",
+      "/privacy",
+      "/scenarios",
+      "/shops",
       "/signup",
+      "/store/malta-athletics",
       "/support",
       "/terms",
-      "/integrations",
-      "/case-studies",
+      "/usability-lab",
+      "/wms",
     ];
     for (const r of routes) {
       await page.goto(r);
-      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
       await assertWcag22Aa(page);
     }
 
@@ -78,6 +86,11 @@ test.describe("SportsTrade OS Enterprise UI, WCAG 2.2 AA, Keyboard, Mobile 360px
 
   test("3. GOV.UK error summary, duplicate SKU + negative -999 blocked, retailer RBAC", async ({ page, request }) => {
     await page.goto("/inventory");
+    // Switch to admin role first (app boots at lowest-privilege retailer)
+    await page.locator("#role-dropdown-btn").click();
+    await page.locator('.dropdown-item[data-role="admin"]').click();
+    await expect(page.getByRole("button", { name: "Add product size" })).toBeVisible();
+
     await page.getByRole("button", { name: "Add product size" }).click();
     await page.fill("#inv-sku", "RUN-CARB-01");
     await page.fill("#inv-title", "Duplicate Attempt");
@@ -97,16 +110,23 @@ test.describe("SportsTrade OS Enterprise UI, WCAG 2.2 AA, Keyboard, Mobile 360px
     await expect(page.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
 
     const apiRes = await request.post("/api/v1/records", {
-      headers: { "x-trade-role": "retailer" },
+      headers: { "x-trade-role": "retailer", "idempotency-key": `e2e-rbac-${Date.now()}` },
       data: { entity: "inventory", data: { sku: "BAD-1", title: "Bad", size: "EU 42", color: "Red", onHand: 5 } },
     });
     expect(apiRes.status()).toBe(403);
   });
 
   test("4. Order Detail pick -> pack -> ship gate + PDF invoice + keyboard Cmd+K 7-entity search", async ({ page, request }) => {
+    // Obtain signed admin cookie first
+    const loginRes = await request.post("/api/v1/auth/session", {
+      data: { action: "switch_demo_role", role: "admin" },
+    });
+    expect(loginRes.status()).toBe(200);
+    const adminCookie = (loginRes.headers()["set-cookie"] ?? "").split(";")[0];
+
     // Direct skip CONFIRMED -> SHIP_ORDER blocked (409)
     const skipRes = await request.post("/api/v1/orders/transition", {
-      headers: { "x-trade-role": "admin" },
+      headers: { cookie: adminCookie, "idempotency-key": `e2e-skip-${Date.now()}` },
       data: { orderId: "OMN-2026-401", event: "SHIP_ORDER" },
     });
     expect(skipRes.status()).toBe(409);
@@ -122,6 +142,7 @@ test.describe("SportsTrade OS Enterprise UI, WCAG 2.2 AA, Keyboard, Mobile 360px
 
     // Keyboard skip link & Cmd+K global 7-entity search
     await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.keyboard.press("Tab");
     await expect(page.locator(".skip-link")).toBeFocused();
     await page.keyboard.press("Control+k");

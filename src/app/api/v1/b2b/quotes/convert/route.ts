@@ -71,7 +71,6 @@ export async function POST(req: Request) {
       createdAtUtc: ts,
     };
 
-    s.orders.unshift(order);
     appendLedgerEvent(s.variants, s.ledgerEvents, {
       idempotencyKey: `qt-conv-${quote.id}-${orderId}`,
       eventType: "STOCK_RESERVED",
@@ -86,6 +85,7 @@ export async function POST(req: Request) {
       actorRole: role,
       occurredAtUtc: ts,
     });
+    s.orders.unshift(order);
     s.pickTasks.push({
       orderId,
       sku: variant.sku,

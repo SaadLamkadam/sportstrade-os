@@ -4,6 +4,7 @@ import { handleTradeRoute } from "@/lib/api/http";
 import { assertRolePermission, } from "@/lib/auth/rbac";
 import { verifyCustomsClearanceGate } from "@/lib/domain/containerCustoms";
 import { appendAuditEntry } from "@/lib/domain/auditObservabilityFlags";
+import { TradeProblemError } from "@/lib/domain/errors";
 import { buildPublicSnapshot, getTradeState } from "@/lib/store/tradeStore";
 
 const BodySchema = z.object({
@@ -19,7 +20,7 @@ export async function POST(req: Request) {
     const state = getTradeState();
     const container = state.containers.find((c) => c.containerNo === parsed.containerNo);
     if (!container) {
-      throw new Error(`Container ${parsed.containerNo} not found.`);
+      throw new TradeProblemError("ST-4004", 404, "NOT_FOUND", `Container ${parsed.containerNo} not found.`);
     }
     if (parsed.verifyMissingDocs) {
       for (const doc of container.documents) {
@@ -37,6 +38,6 @@ export async function POST(req: Request) {
     appendAuditEntry(state.auditChain, role, "CONTAINER_CUSTOMS_CLEARED", container.containerNo, {
       port: "MTMAR",
     });
-    return { cleared: true, containerNo: container.containerNo, snapshot: buildPublicSnapshot() };
+    return { cleared: true, containerNo: container.containerNo, snapshot: buildPublicSnapshot(role) };
   });
 }

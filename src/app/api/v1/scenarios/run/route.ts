@@ -29,6 +29,6 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({
     ok: true,
     report,
-    snapshot: buildPublicSnapshot(),
+    snapshot: buildPublicSnapshot(role),
   });
 }

@@ -88,4 +88,33 @@ describe("Milestone 3: Moat Property-Based & Golden Tests", () => {
     expect(ts.endsWith("Z")).toBe(true);
     expect(assertUtcTimestamp(ts)).toBe(ts);
   });
+
+  it("property: Money addition is commutative and preserves exact 4-decimal scale", () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 100_000 }),
+        fc.integer({ min: 0, max: 100_000 }),
+        (a, b) => {
+          const ma = Money.parse((a / 100).toFixed(2));
+          const mb = Money.parse((b / 100).toFixed(2));
+          expect(ma.add(mb).units).toBe(mb.add(ma).units);
+        },
+      ),
+      { numRuns: 50 },
+    );
+  });
+
+  it("property: Money.mulInt(qty) never introduces floating-point drift", () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: 50_000 }),
+        fc.integer({ min: 1, max: 100 }),
+        (cents, qty) => {
+          const unit = Money.parse((cents / 100).toFixed(2));
+          expect(unit.mulInt(qty).units).toBe(BigInt(cents) * 100n * BigInt(qty));
+        },
+      ),
+      { numRuns: 50 },
+    );
+  });
 });

@@ -61,6 +61,6 @@ export async function POST(req: Request) {
       pocketMarginPct: waterfall.pocketMarginPct,
       status: waterfall.guardrailStatus,
     });
-    return { quoteId, credit, waterfall, snapshot: buildPublicSnapshot() };
+    return { quoteId, credit, waterfall, snapshot: buildPublicSnapshot(role) };
   });
 }

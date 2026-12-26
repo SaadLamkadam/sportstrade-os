@@ -1,4 +1,11 @@
 @import "tailwindcss";
+@source "../../packages/saas-backbone/src";
+
+a[class*="brand-strong"],
+button[class*="brand-strong"] {
+  background-color: #0f2744 !important;
+  color: #ffffff !important;
+}
 
 :root {
   /* Vuexy-Inspired Light Enterprise System (60-30-10, 2 Accents Max) */
@@ -12,6 +19,7 @@
 
   /* 1 Primary Accent (Cobalt) + 1 Support Tone (Deep Teal) */
   --vx-primary: #1d4ed8;
+  --brand-strong: #0f2744;
   --vx-primary-soft: #eef2ff;
   --vx-primary-ink: #1e3a8a;
   --vx-teal: #0f766e;
