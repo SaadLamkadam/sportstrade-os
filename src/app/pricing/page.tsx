@@ -3,58 +3,32 @@
 import Link from "next/link";
 import { CheckCircle2, Layers, ShieldCheck, Store } from "lucide-react";
 import { ErpShell } from "@/components/ErpShell";
+import { PLAN_ENTITLEMENTS } from "@/lib/billing/entitlements";
 
-const PLANS = [
+const PLAN_META = [
   {
-    name: "Sandbox Evaluator",
-    price: "EUR 0",
-    cadence: "free forever",
+    entitlement: PLAN_ENTITLEMENTS.SANDBOX,
     badge: "Current Live Mode",
     tone: "st-tone-teal",
     summary: "Explore synthetic Malta-EU trade workflows with zero credit card required.",
     ctaLabel: "Create Sandbox Account",
     ctaHref: "/signup",
-    features: [
-      "Synthetic 14-SKU catalog across 3 locations",
-      "4-bucket inventory ledger & idempotency checks",
-      "Landed cost calculator (FOB to Hal Far)",
-      "HMAC-signed demo role sessions",
-      "In-process EDI 850/856, PDF, Barcode & CSV previews",
-    ],
   },
   {
-    name: "SMB Trade Desk",
-    price: "EUR 149",
-    cadence: "per month (reference)",
+    entitlement: PLAN_ENTITLEMENTS.SMB_TRADE_DESK,
     badge: "Reference Tier",
     tone: "st-tone-cobalt",
     summary: "Designed for growing EU sports importers managing wholesale credit and customs.",
     ctaLabel: "View Integration Requirements",
     ctaHref: "/integrations",
-    features: [
-      "Bring-your-own PostgreSQL / Supabase persistence",
-      "Role-locked buyer, warehouse, and retailer accounts",
-      "Malta / EU VAT & reverse-charge order invoicing",
-      "B2B credit exposure holds & margin floor guardrails",
-      "Audit hash chain export (CSV / JSON)",
-    ],
   },
   {
-    name: "Multi-Shop & WMS",
-    price: "EUR 399",
-    cadence: "per month (reference)",
+    entitlement: PLAN_ENTITLEMENTS.MULTI_SHOP_WMS,
     badge: "Reference Tier",
     tone: "st-tone-amber",
     summary: "Full multi-storefront operations, wave picking, and partner EDI workflows.",
     ctaLabel: "Contact Support / Sales",
     ctaHref: "/support",
-    features: [
-      "Unlimited B2C, club micro-shop, and outlet storefronts",
-      "Serpentine wave picking & ABC shelf slotting",
-      "Order-linked RMA grading & outlet refurb routing",
-      "ANSI X12 850/856/810 & HMAC webhook rails",
-      "Priority P0/P1 incident SLA (reference target)",
-    ],
   },
 ];
 
@@ -66,7 +40,7 @@ export default function PricingPage() {
           <div className="col-lg-8">
             <h1 className="mb-1">Pricing &amp; Reference Plans</h1>
             <p className="text-body-secondary mb-0">
-              Transparent plan architecture for Malta-EU sports importers and multi-channel retailers.
+              Plan limits and features below are read directly from the server entitlement map so pricing and enforcement stay in sync.
             </p>
           </div>
           <div className="col-lg-4 d-flex flex-wrap gap-2 justify-content-lg-end">
@@ -86,27 +60,41 @@ export default function PricingPage() {
       </div>
 
       <section className="row g-3 mb-3" aria-label="Plan cards">
-        {PLANS.map((plan, idx) => (
-          <div key={plan.name} className="col-lg-4">
+        {PLAN_META.map(({ entitlement: ent, badge, tone, summary, ctaLabel, ctaHref }, idx) => (
+          <div key={ent.tier} className="col-lg-4">
             <div className="card shadow-sm st-band-workspace h-100 d-flex flex-column">
               <div className="d-flex justify-content-between align-items-start mb-2">
-                <span className={`st-status ${plan.tone}`}>{plan.badge}</span>
-                {idx === 0 ? <ShieldCheck size={20} aria-hidden="true" /> : idx === 1 ? <Store size={20} aria-hidden="true" /> : <Layers size={20} aria-hidden="true" />}
+                <span className={`st-status ${tone}`}>{badge}</span>
+                {idx === 0 ? (
+                  <ShieldCheck size={20} aria-hidden="true" />
+                ) : idx === 1 ? (
+                  <Store size={20} aria-hidden="true" />
+                ) : (
+                  <Layers size={20} aria-hidden="true" />
+                )}
               </div>
-              <h2 className="h4 mb-1">{plan.name}</h2>
-              <div className="fs-2 fw-bold num mb-0">{plan.price}</div>
-              <div className="small text-body-secondary mb-3">{plan.cadence}</div>
-              <p className="small text-body-secondary">{plan.summary}</p>
+              <h2 className="h4 mb-1">{ent.name}</h2>
+              <div className="fs-2 fw-bold num mb-0">EUR {ent.monthlyPriceEur}</div>
+              <div className="small text-body-secondary mb-3">
+                {ent.monthlyPriceEur === 0 ? "free forever" : "per month (reference)"}
+              </div>
+              <p className="small text-body-secondary">{summary}</p>
+              <p className="small fw-semibold mb-2">
+                Up to {ent.maxShops} shop(s), {ent.maxUsers} users, {ent.apiRateLimitPerMin} req/min
+              </p>
               <ul className="list-unstyled small mb-4 flex-grow-1">
-                {plan.features.map((f) => (
+                {ent.features.map((f) => (
                   <li key={f} className="d-flex align-items-start gap-2 mb-2">
                     <CheckCircle2 size={16} className="text-success flex-shrink-0 mt-1" aria-hidden="true" />
                     <span>{f}</span>
                   </li>
                 ))}
               </ul>
-              <Link href={plan.ctaHref} className={`btn ${idx === 0 ? "btn-primary" : "btn-outline-secondary"} w-100`}>
-                {plan.ctaLabel}
+              <Link
+                href={ctaHref}
+                className={`btn ${idx === 0 ? "btn-primary" : "btn-outline-secondary"} w-100`}
+              >
+                {ctaLabel}
               </Link>
             </div>
           </div>

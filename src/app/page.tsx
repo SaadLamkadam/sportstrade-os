@@ -7,6 +7,7 @@ import { ErpShell } from "@/components/ErpShell";
 import { useTrade } from "@/components/TradeProvider";
 import { EnterpriseDataTable, type DataTableColumn } from "@/components/EnterpriseDataTable";
 import { PageHeaderCard } from "@/components/FormControls";
+import { OnboardingChecklist } from "@/components/OnboardingChecklist";
 
 interface LiveTask {
   id: string;
@@ -195,6 +196,8 @@ export default function HomePage() {
           </>
         }
       />
+
+      <OnboardingChecklist />
 
       {friendlyNote && (
         <div className={`alert ${noteTone === "danger" ? "alert-danger" : "alert-success"} mb-3`} role="status">

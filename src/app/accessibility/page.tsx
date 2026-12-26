@@ -39,6 +39,13 @@ export default function AccessibilityPage() {
                 <tbody>
                   <tr><td className="num fw-semibold">Cmd+K / Ctrl+K</td><td>Open global cross-entity command palette</td></tr>
                   <tr><td className="num fw-semibold">Cmd+Z / Ctrl+Z</td><td>Undo last server-side state checkpoint</td></tr>
+                  <tr><td className="num fw-semibold">?</td><td>Open or close keyboard shortcuts dialog</td></tr>
+                  <tr><td className="num fw-semibold">g then o</td><td>Go to Orders &amp; Invoicing</td></tr>
+                  <tr><td className="num fw-semibold">g then i</td><td>Go to Stock by Size (Inventory)</td></tr>
+                  <tr><td className="num fw-semibold">g then w</td><td>Go to Picking &amp; Returns (WMS)</td></tr>
+                  <tr><td className="num fw-semibold">/</td><td>Open global search</td></tr>
+                  <tr><td className="num fw-semibold">n</td><td>Focus primary action button</td></tr>
+                  <tr><td className="num fw-semibold">u</td><td>Undo last server-side checkpoint</td></tr>
                   <tr><td className="num fw-semibold">Escape</td><td>Close open modal or command palette</td></tr>
                   <tr><td className="num fw-semibold">Tab</td><td>Skip to main content link appears first</td></tr>
                 </tbody>

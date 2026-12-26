@@ -45,6 +45,16 @@ npm run test:e2e
 11. **B2C Fraud & Chargeback Shield** (`src/lib/domain/b2cFraud.ts`) scoring IP/BIN mismatches, velocity, freight forwarders, and multi-size footwear sweeps.
 12. **Immutable Audit Chain, Observability & Feature Flags** (`src/lib/domain/auditObservabilityFlags.ts`) with SHA-256 hash chaining, W3C trace spans, and live role-targeted flags.
 
+## Production Readiness Matrix (Honest Status)
+| Capability | Shipped | Sandbox only | Not built |
+| :--- | :--- | :--- | :--- |
+| Inventory Ledger & Audit Chain | Append-only event ledger, SHA-256 hash chain, PostgreSQL 17 `ST-1009` triggers | In-memory `MOCK_MODE` when `DATABASE_URL` is unset | Automated multi-region ledger replication |
+| Auth, RBAC & Session Security | Fail-closed `SPORTSTRADE_SESSION_SECRET`, signed session cookies, `resolveWriteRole` across writes | Demo persona switcher on `/login` & `/account` | Enterprise SAML / SCIM SSO |
+| Storefront, Cart & Checkout | Server-side cart pricing/merge, EU VAT reverse-charge resolver, `ST-3004` label-before-ship gate | SEPA manual bank transfer & sandbox carrier labels | Live Stripe charges (`503 ST-5003` until keys configured) |
+| Landed Cost, Customs & Forecast | TARIC/EUR.1 rate table, SHA-256 customs doc gate, reproducible `npm run forecast:backtest` MAPE | Synthetic reference rates & FX values | Live Malta ASYCUDA / SAD broker filing |
+| Ecosystem & Analytics | Multi-tenant isolation, `PLAN_ENTITLEMENTS` single source, ledger-computed `/analytics` + CSV | Local transactional email outbox on `/support` | Live Resend / DHL Express API delivery |
+| Accessibility & Usability | Playwright + axe-core WCAG 2.2 AA CI checks, `?`/`g o`/`g i`/`g w`/`/`/`n`/`u` shortcuts, `problemCopy` | Automated telemetry in `/usability-lab` | Human SUS study & manual VoiceOver/NVDA sign-off |
+
 ## Synthetic Before / After Benchmark KPIs
 Reproduced deterministically by `npm run simulate:kpis`. See [docs/CASE_STUDIES.md](docs/CASE_STUDIES.md).
 

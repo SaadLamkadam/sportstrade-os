@@ -25,7 +25,9 @@ import {
 } from "lucide-react";
 import { useTrade, type Role } from "./TradeProvider";
 import { CommandPalette } from "./CommandPalette";
+import { KeyboardShortcuts } from "./KeyboardShortcuts";
 import { UsabilityTelemetry } from "./UsabilityTelemetry";
+import { getProblemCopy } from "@/lib/domain/problemCopy";
 
 interface ErpShellProps {
   breadcrumb: string;
@@ -98,6 +100,7 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
       label: "Labs & Proof",
       items: [
         { href: "/scenarios", label: "Scenario Builder", icon: FlaskConical },
+        { href: "/analytics", label: "Operator Analytics", icon: Gauge },
         { href: "/usability-lab", label: "Verification Lab", icon: Gauge },
         { href: "/governance", label: "Order Safety & Log", icon: ShieldCheck },
         { href: "/integrations", label: "Integrations & EDI", icon: Terminal },
@@ -139,6 +142,11 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
     <>
       <UsabilityTelemetry />
       <CommandPalette open={cmdkOpen} onClose={() => setCmdkOpen(false)} />
+      <KeyboardShortcuts
+        onOpenSearch={() => setCmdkOpen(true)}
+        onUndo={() => void undoLastAction()}
+        undoAvailable={Boolean(snap?.undoAvailable)}
+      />
 
       <a href="#main" className="skip-link">
         Skip to main content
@@ -325,6 +333,23 @@ export function ErpShell({ breadcrumb, children, showReceipt = true }: ErpShellP
           </header>
 
           <main id="main" className="container-fluid px-3 px-lg-4 py-3 flex-grow-1">
+            {(() => {
+              const codeMatch = receipt?.match(/"code"\s*:\s*"(ST-\d+)"/)?.[1];
+              if (!codeMatch) return null;
+              const copy = getProblemCopy(codeMatch);
+              return (
+                <div className="alert alert-warning mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
+                  <div>
+                    <strong>{copy.title} ({codeMatch}):</strong> {copy.plainMessage} {copy.nextAction}
+                  </div>
+                  {copy.actionHref && (
+                    <Link href={copy.actionHref} className="btn btn-outline-secondary btn-sm">
+                      Open page
+                    </Link>
+                  )}
+                </div>
+              );
+            })()}
             {children}
           </main>
 

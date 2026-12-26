@@ -5,7 +5,13 @@ import { useRouter } from "next/navigation";
 
 const STORAGE_KEY = "sportstrade.shortcuts.dismissed";
 
-export function KeyboardShortcuts() {
+export interface KeyboardShortcutsProps {
+  onOpenSearch?: () => void;
+  onUndo?: () => void;
+  undoAvailable?: boolean;
+}
+
+export function KeyboardShortcuts({ onOpenSearch, onUndo, undoAvailable = false }: KeyboardShortcutsProps = {}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const gPendingRef = useRef(false);
@@ -60,16 +66,21 @@ export function KeyboardShortcuts() {
       }
 
       if (e.key === "/") {
-        const findBtn = document.querySelector<HTMLButtonElement>("[data-shortcut-search]");
-        if (findBtn) {
-          e.preventDefault();
-          findBtn.click();
+        e.preventDefault();
+        if (onOpenSearch) {
+          onOpenSearch();
+        } else {
+          const findBtn = document.querySelector<HTMLButtonElement>("[data-shortcut-search]");
+          findBtn?.click();
         }
       } else if (e.key === "n") {
         const primaryBtn = document.querySelector<HTMLElement>("main .btn-primary");
         if (primaryBtn) {
           primaryBtn.focus();
         }
+      } else if (e.key === "u" && undoAvailable && onUndo) {
+        e.preventDefault();
+        onUndo();
       }
     };
 
@@ -78,7 +89,7 @@ export function KeyboardShortcuts() {
       window.removeEventListener("keydown", onKeyDown);
       if (gTimerRef.current) clearTimeout(gTimerRef.current);
     };
-  }, [open, router]);
+  }, [open, router, onOpenSearch, onUndo, undoAvailable]);
 
   if (!open) return null;
 
