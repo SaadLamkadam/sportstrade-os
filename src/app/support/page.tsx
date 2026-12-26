@@ -4,11 +4,37 @@ import Link from "next/link";
 import { LifeBuoy, ShieldAlert, Terminal } from "lucide-react";
 import { ErpShell } from "@/components/ErpShell";
 import { useTrade } from "@/components/TradeProvider";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+interface OutboxItem {
+  id: string;
+  template: string;
+  recipient: string;
+  subject: string;
+  status: string;
+  createdAtUtc: string;
+}
 
 export default function SupportPage() {
   const { callApi, loading } = useTrade();
   const [healthNote, setHealthNote] = useState<string | null>(null);
+  const [outbox, setOutbox] = useState<OutboxItem[]>([]);
+  const [persistenceMode, setPersistenceMode] = useState<string>("MOCK_MODE");
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const res = await fetch("/api/v1/outbox");
+        const json = (await res.json()) as { ok?: boolean; persistenceMode?: string; emails?: OutboxItem[] };
+        if (json.ok) {
+          setPersistenceMode(json.persistenceMode ?? "MOCK_MODE");
+          setOutbox(json.emails ?? []);
+        }
+      } catch {
+        // leave empty on error
+      }
+    })();
+  }, []);
 
   const checkHealth = async () => {
     const res = await callApi("Check system observability", "/api/v1/observability");
@@ -113,6 +139,45 @@ export default function SupportPage() {
           </div>
         </div>
       </div>
+
+      <section className="card shadow-sm st-band-workspace" aria-label="Transactional email outbox">
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <h2 className="h5 mb-0">Transactional Email Outbox (Sandbox / Queued)</h2>
+          <span className="st-status st-tone-cobalt">{persistenceMode}</span>
+        </div>
+        <p className="small text-body-secondary mb-3">
+          When <code>RESEND_API_KEY</code> is not configured, order confirmations and shipping notices stay visibly queued here instead of silently dropping.
+        </p>
+        {outbox.length === 0 ? (
+          <p className="small text-body-secondary mb-0">
+            No queued emails yet. Place a checkout via <code>POST /api/v1/checkout</code> to inspect outbox rows.
+          </p>
+        ) : (
+          <div className="table-responsive border rounded" tabIndex={0}>
+            <table className="table table-hover align-middle mb-0">
+              <caption className="visually-hidden">Queued transactional email outbox</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Template</th>
+                  <th scope="col">Recipient</th>
+                  <th scope="col">Subject</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {outbox.map((row) => (
+                  <tr key={row.id}>
+                    <td><code>{row.template}</code></td>
+                    <td>{row.recipient}</td>
+                    <td>{row.subject}</td>
+                    <td><span className="st-status st-tone-amber">{row.status}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </ErpShell>
   );
 }

@@ -131,6 +131,7 @@ export const ERROR_CATALOG = [
   { code: "ST-2002", status: 422, name: "CREDIT_LIMIT_EXCEEDED", meaning: "B2B quote breaches retailer credit limit or 60d+ overdue hold." },
   { code: "ST-2003", status: 422, name: "MARGIN_FLOOR_BREACH", meaning: "B2B pocket margin fell below hard floor without admin override." },
   { code: "ST-3001", status: 422, name: "FRAUD_BLOCK_HOLD", meaning: "B2C checkout held by deterministic chargeback/size-sweep risk shield." },
+  { code: "ST-3004", status: 422, name: "CARRIER_LABEL_REQUIRED", meaning: "Carrier label and SSCC-18 are required before marking an order SHIPPED." },
   { code: "ST-4002", status: 422, name: "VALIDATION_FAILED", meaning: "Request payload failed schema or numeric bounds validation." },
   { code: "ST-4008", status: 409, name: "DUPLICATE_ENTITY", meaning: "Duplicate SKU-size-color variant or container key already exists." },
   { code: "ST-4012", status: 409, name: "OPTIMISTIC_LOCK_CONFLICT", meaning: "Record was modified by another request (stale stateVersion). Refresh and retry." },

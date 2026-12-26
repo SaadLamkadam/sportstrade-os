@@ -38,6 +38,7 @@ import {
   TradeProblemError,
 } from "@/lib/domain/errors";
 import { transitionOrderState, type OrderLifecycleEvent, type OrderLifecycleState } from "@/lib/domain/orderMachine";
+import { buildSandboxLabel } from "@/lib/adapters/carrierAdapter";
 import { evaluateShopOrderPolicy, type ShopChannelType } from "@/lib/domain/policyRulesEngine";
 
 export interface ShopChannel {
@@ -1556,7 +1557,15 @@ export function transitionOmnichannelOrder(
     order.packedAtUtc = ts;
     order.packedBoxCount = Math.max(1, Math.floor(Number(meta?.boxCount ?? 1)));
     order.packedWeightKg = Math.max(0.1, Math.round(Number(meta?.weightKg ?? 1.5) * 10) / 10);
-    order.sscc18 = `053500420000${orderId.replace(/\D/g, "").slice(-6).padStart(6, "0")}`;
+    const label = buildSandboxLabel({
+      orderId: order.id,
+      destinationCountryIso: "MT",
+      weightKg: order.packedWeightKg,
+      carrierCode: "DHL_EXPRESS_MT",
+    });
+    order.sscc18 = label.sscc18;
+    order.carrier = meta?.carrier?.trim() || order.carrier || label.carrierCode;
+    order.trackingNo = meta?.trackingNo?.trim() || order.trackingNo || label.trackingNumber;
     order.pickedLineKeys = order.lines.map((l) => `${l.sku}|${l.size}|${l.color}`);
   }
 
@@ -1570,8 +1579,16 @@ export function transitionOmnichannelOrder(
   }
 
   if (result.nextState === "SHIPPED") {
-    order.carrier = (meta?.carrier?.trim() || order.carrier || "DHL Express MT");
-    order.trackingNo = (meta?.trackingNo?.trim() || order.trackingNo || `DHL-MT-${Date.now().toString().slice(-6)}`);
+    const resolvedTracking = meta?.trackingNo?.trim() || order.trackingNo;
+    if (!order.sscc18 || !resolvedTracking) {
+      return {
+        ok: false as const,
+        code: "ST-3004",
+        detail: "Carrier label and SSCC-18 are required before marking an order SHIPPED.",
+      };
+    }
+    order.carrier = meta?.carrier?.trim() || order.carrier || "DHL_EXPRESS_MT";
+    order.trackingNo = resolvedTracking;
     order.shippedAtUtc = ts;
     for (const l of order.lines) {
       const v = findVariantCaseInsensitive(s.variants, l.sku, l.size, l.color);

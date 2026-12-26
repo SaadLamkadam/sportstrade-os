@@ -1,6 +1,39 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { renderGs1128CartonSvg } from "@/lib/oss/barcodes";
+import { getCarrierAdapter } from "@/lib/adapters/carrierAdapter";
+import { resolveWriteRole } from "@/lib/auth/session";
+import { canRole } from "@/lib/auth/rbac";
 import { getTradeState } from "@/lib/store/tradeStore";
+
+export async function POST(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> },
+) {
+  const { role } = resolveWriteRole(req);
+  if (!canRole(role, "wms:pick-pack")) {
+    return NextResponse.json(
+      { code: "ST-1013", status: 403, detail: `Role "${role}" cannot generate shipping labels.` },
+      { status: 403 },
+    );
+  }
+  const { id } = await context.params;
+  const s = getTradeState();
+  const order = s.orders.find((o) => o.id === id);
+  if (!order) {
+    return NextResponse.json({ code: "ST-4004", detail: `Order ${id} not found.` }, { status: 404 });
+  }
+  const adapter = getCarrierAdapter();
+  const label = await adapter.createLabel({
+    orderId: order.id,
+    destinationCountryIso: "MT",
+    weightKg: order.packedWeightKg ?? 1.5,
+    carrierCode: "DHL_EXPRESS_MT",
+  });
+  order.carrier = label.carrierCode;
+  order.trackingNo = label.trackingNumber;
+  order.sscc18 = label.sscc18;
+  return NextResponse.json({ ok: true, orderId: order.id, label });
+}
 
 export async function GET(
   _req: Request,
