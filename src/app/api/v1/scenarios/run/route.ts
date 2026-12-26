@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { resolveWriteRole } from "@/lib/auth/session";
 import { runCounterfactualScenario, type ScenarioConfig } from "@/lib/domain/scenarioEngine";
 import { appendAuditEntry } from "@/lib/domain/auditObservabilityFlags";
 import { buildPublicSnapshot, getTradeState } from "@/lib/store/tradeStore";
 import { nowUtc } from "@/lib/domain/errors";
 
 export async function POST(req: NextRequest) {
-  const role = req.headers.get("x-trade-role") || "admin";
+  const { role } = resolveWriteRole(req);
   const body = (await req.json()) as Partial<ScenarioConfig>;
 
   const config: ScenarioConfig = {

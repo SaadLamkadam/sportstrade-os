@@ -1,6 +1,7 @@
+import { resolveWriteRole } from "@/lib/auth/session";
 import { z } from "zod";
 import { handleTradeRoute } from "@/lib/api/http";
-import { assertRolePermission, parseRoleHeader } from "@/lib/auth/rbac";
+import { assertRolePermission, } from "@/lib/auth/rbac";
 import { appendLedgerEvent } from "@/lib/domain/inventoryLedger";
 import { appendAuditEntry } from "@/lib/domain/auditObservabilityFlags";
 import { buildPublicSnapshot, getTradeState } from "@/lib/store/tradeStore";
@@ -28,7 +29,7 @@ const BodySchema = z.object({
 
 export async function POST(req: Request) {
   return handleTradeRoute(req, "inventory.appendEvent", async () => {
-    const role = parseRoleHeader(req.headers.get("x-trade-role"));
+    const { role } = resolveWriteRole(req);
     assertRolePermission(role, "inventory:write");
     const idempotencyKey = req.headers.get("idempotency-key") ?? "";
     const parsed = BodySchema.parse(await req.json());

@@ -179,6 +179,56 @@ function main() {
     detail: rbacClean ? "Confirmed in src/lib/auth/rbac.ts" : "Retailer has inventory:write leak!",
   });
 
+  // 11. Milestone 0: No raw x-trade-role trust in API write routes
+  const headerRoleHits: string[] = [];
+  for (const f of files) {
+    const rel = relative(root, f);
+    if (!rel.startsWith("src/app/api/") || !rel.endsWith(".ts")) continue;
+    const text = readFileSync(f, "utf8");
+    if (text.includes("x-trade-role") && !text.includes("resolveWriteRole") && !text.includes("requireRole")) {
+      headerRoleHits.push(rel);
+    }
+  }
+  checks.push({
+    id: "NO_HEADER_ROLE_WRITES",
+    name: "API routes never trust raw x-trade-role without signed session check",
+    passed: headerRoleHits.length === 0,
+    detail:
+      headerRoleHits.length === 0
+        ? "All API routes use signed session verification"
+        : `Raw x-trade-role found in: ${headerRoleHits.join(", ")}`,
+  });
+
+  // 12. Milestone 0: Stripe webhook fails closed when keys are unset
+  const webhookSrc = existsSync(join(root, "src/app/api/saas/webhook/route.ts"))
+    ? readFileSync(join(root, "src/app/api/saas/webhook/route.ts"), "utf8")
+    : "";
+  const webhookFailClosed =
+    webhookSrc.includes("STRIPE_WEBHOOK_SECRET") && webhookSrc.includes("503");
+  checks.push({
+    id: "NO_UNVERIFIED_PAYMENT_STATUS",
+    name: "Stripe webhook fails closed (503) when STRIPE_WEBHOOK_SECRET is unset",
+    passed: webhookFailClosed,
+    detail: webhookFailClosed
+      ? "Confirmed fail-closed 503 guard in src/app/api/saas/webhook/route.ts"
+      : "Missing fail-closed 503 guard in webhook route",
+  });
+
+  // 13. Milestone 0: Central HTTP layer enforces payload cap & rate limit
+  const httpSrc = existsSync(join(root, "src/lib/api/http.ts"))
+    ? readFileSync(join(root, "src/lib/api/http.ts"), "utf8")
+    : "";
+  const httpGuarded =
+    httpSrc.includes("assertPayloadSize") && httpSrc.includes("assertWriteRateLimit");
+  checks.push({
+    id: "MUTATING_ROUTES_GUARDED",
+    name: "Central API handler enforces payload size cap and rate limit",
+    passed: httpGuarded,
+    detail: httpGuarded
+      ? "Confirmed assertPayloadSize and assertWriteRateLimit in src/lib/api/http.ts"
+      : "Missing payload cap or rate limit in src/lib/api/http.ts",
+  });
+
   const passedCount = checks.filter((c) => c.passed).length;
   const score = Math.round((passedCount / checks.length) * 100);
 

@@ -270,7 +270,7 @@ const TradeContext = createContext<TradeContextValue | null>(null);
 
 export function TradeProvider({ children }: { children: ReactNode }) {
   const [snap, setSnap] = useState<Snapshot | null>(null);
-  const [role, setRoleState] = useState<Role>("admin");
+  const [role, setRoleState] = useState<Role>("retailer");
   const [sessionInfo, setSessionInfo] = useState<SessionInfo | null>(null);
   const [theme, setTheme] = useState<ThemeMode>("auto");
   const [loading, setLoading] = useState(false);
@@ -313,7 +313,7 @@ export function TradeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const saved = typeof window !== "undefined" ? window.sessionStorage.getItem("sportstrade-role") : null;
     const initialRole: Role =
-      saved === "admin" || saved === "buyer" || saved === "retailer" || saved === "warehouse" ? saved : "admin";
+      saved === "admin" || saved === "buyer" || saved === "retailer" || saved === "warehouse" ? saved : "retailer";
     setRoleState(initialRole);
     void refresh(initialRole);
     void refreshSession();

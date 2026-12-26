@@ -1,6 +1,7 @@
+import { resolveWriteRole } from "@/lib/auth/session";
 import { z } from "zod";
 import { handleTradeRoute } from "@/lib/api/http";
-import { assertRolePermission, parseRoleHeader } from "@/lib/auth/rbac";
+import { assertRolePermission, } from "@/lib/auth/rbac";
 import { buildSerpentineWave } from "@/lib/domain/wmsReturns";
 import { appendAuditEntry } from "@/lib/domain/auditObservabilityFlags";
 import { buildPublicSnapshot, getTradeState } from "@/lib/store/tradeStore";
@@ -11,7 +12,7 @@ const BodySchema = z.object({
 
 export async function POST(req: Request) {
   return handleTradeRoute(req, "wms.wavePick", async () => {
-    const role = parseRoleHeader(req.headers.get("x-trade-role"));
+    const { role } = resolveWriteRole(req);
     assertRolePermission(role, "wms:wave");
     const parsed = BodySchema.parse(await req.json());
     const state = getTradeState();

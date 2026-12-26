@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { TradeProblemError } from "@/lib/domain/errors";
 import { startTraceSpan } from "@/lib/domain/auditObservabilityFlags";
 import { getTradeState } from "@/lib/store/tradeStore";
+import { assertPayloadSize, assertWriteRateLimit } from "./rateLimit";
+
+const MUTATING_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);
 
 export async function handleTradeRoute(
   req: Request,
@@ -15,6 +18,11 @@ export async function handleTradeRoute(
   const span = startTraceSpan(operation, { method: req.method }, incomingTrace);
 
   try {
+    if (MUTATING_METHODS.has(req.method.toUpperCase())) {
+      assertPayloadSize(req);
+      await assertWriteRateLimit(req, operation);
+    }
+
     const body = await fn(span.traceId);
     const recorded = span.finish("OK");
     state.traceSpans.push(recorded);

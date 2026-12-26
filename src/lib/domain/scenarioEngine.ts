@@ -101,11 +101,11 @@ export async function runCounterfactualScenario(
   let offRev = Money.zero();
   let onCogs = Money.zero();
   let offCogs = Money.zero();
-  let onOversell = 0;
+  const onOversell = 0;
   let offOversell = 0;
-  let onFraudLoss = Money.zero();
+  const onFraudLoss = Money.zero();
   let offFraudLoss = Money.zero();
-  let onBadDebt = Money.zero();
+  const onBadDebt = Money.zero();
   let offBadDebt = Money.zero();
   let onOutletRecovery = Money.zero();
   let onRefurbCost = Money.zero();

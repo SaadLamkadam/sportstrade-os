@@ -1,6 +1,7 @@
+import { resolveWriteRole } from "@/lib/auth/session";
 import { z } from "zod";
 import { handleTradeRoute } from "@/lib/api/http";
-import { assertRolePermission, parseRoleHeader } from "@/lib/auth/rbac";
+import { assertRolePermission, } from "@/lib/auth/rbac";
 import { appendAuditEntry } from "@/lib/domain/auditObservabilityFlags";
 import { nowUtc } from "@/lib/domain/errors";
 import { buildPublicSnapshot, getTradeState } from "@/lib/store/tradeStore";
@@ -12,7 +13,7 @@ const BodySchema = z.object({
 
 export async function POST(req: Request) {
   return handleTradeRoute(req, "flags.toggle", async () => {
-    const role = parseRoleHeader(req.headers.get("x-trade-role"));
+    const { role } = resolveWriteRole(req);
     assertRolePermission(role, "flags:toggle");
     const parsed = BodySchema.parse(await req.json());
     const state = getTradeState();

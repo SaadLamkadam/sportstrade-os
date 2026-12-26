@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { resolveWriteRole } from "@/lib/auth/session";
 import { buildPublicSnapshot, checkoutShopOrder, getTradeState } from "@/lib/store/tradeStore";
 
 export async function POST(req: NextRequest) {
-  const role = req.headers.get("x-trade-role") || "admin";
+  const { role } = resolveWriteRole(req);
   const body = (await req.json()) as {
     shopSlug: string;
     customerName: string;

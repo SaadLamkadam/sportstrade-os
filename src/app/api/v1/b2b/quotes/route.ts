@@ -1,6 +1,7 @@
+import { resolveWriteRole } from "@/lib/auth/session";
 import { z } from "zod";
 import { handleTradeRoute } from "@/lib/api/http";
-import { assertRolePermission, parseRoleHeader } from "@/lib/auth/rbac";
+import { assertRolePermission, } from "@/lib/auth/rbac";
 import {
   assertCreditAndMarginForQuote,
   computePriceWaterfall,
@@ -22,7 +23,7 @@ const BodySchema = z.object({
 
 export async function POST(req: Request) {
   return handleTradeRoute(req, "b2b.quote", async () => {
-    const role = parseRoleHeader(req.headers.get("x-trade-role"));
+    const { role } = resolveWriteRole(req);
     assertRolePermission(role, "b2b:quote");
     const parsed = BodySchema.parse(await req.json());
     const state = getTradeState();

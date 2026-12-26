@@ -1,6 +1,7 @@
+import { resolveWriteRole } from "@/lib/auth/session";
 import { z } from "zod";
 import { handleTradeRoute } from "@/lib/api/http";
-import { assertRolePermission, parseRoleHeader } from "@/lib/auth/rbac";
+import { assertRolePermission, } from "@/lib/auth/rbac";
 import { optimizeReplenishment } from "@/lib/domain/forecastReplenishment";
 
 const BodySchema = z.object({
@@ -13,7 +14,7 @@ const BodySchema = z.object({
 
 export async function POST(req: Request) {
   return handleTradeRoute(req, "replenishment.optimize", async () => {
-    const role = parseRoleHeader(req.headers.get("x-trade-role"));
+    const { role } = resolveWriteRole(req);
     assertRolePermission(role, "replenishment:optimize");
     const parsed = BodySchema.parse(await req.json());
     const result = optimizeReplenishment({

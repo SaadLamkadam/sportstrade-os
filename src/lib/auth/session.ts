@@ -1,10 +1,28 @@
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { TradeProblemError } from "@/lib/domain/errors";
 import type { TradeRole } from "@/lib/domain/inventoryLedger";
 
 export const SESSION_COOKIE_NAME = "sportstrade_session";
 
-const SESSION_SECRET =
-  process.env.SPORTSTRADE_SESSION_SECRET || "sportstrade-demo-hmac-key-malta-2026";
+const DEV_EPHEMERAL_SECRET = randomBytes(32).toString("hex");
+
+function getSessionSecret(): string | null {
+  const configured = process.env.SPORTSTRADE_SESSION_SECRET?.trim();
+  if (configured && configured.length >= 16) {
+    return configured;
+  }
+  if (process.env.NODE_ENV !== "production") {
+    return process.env.SPORTSTRADE_DEV_SESSION_SECRET?.trim() || DEV_EPHEMERAL_SECRET;
+  }
+  return null;
+}
+
+const ROLE_PRIVILEGE_RANK: Record<TradeRole, number> = {
+  retailer: 0,
+  buyer: 1,
+  warehouse: 1,
+  admin: 3,
+};
 
 export interface SessionClaims {
   sub: string;
@@ -89,18 +107,29 @@ function base64UrlDecode(input: string): string {
 }
 
 export function signSessionToken(claims: SessionClaims): string {
+  const secret = getSessionSecret();
+  if (!secret) {
+    throw new TradeProblemError(
+      "ST-5002",
+      503,
+      "AUTH_SECRET_NOT_CONFIGURED",
+      "SPORTSTRADE_SESSION_SECRET is not configured in production.",
+    );
+  }
   const payload = base64UrlEncode(JSON.stringify(claims));
-  const sig = createHmac("sha256", SESSION_SECRET).update(payload).digest("base64url");
+  const sig = createHmac("sha256", secret).update(payload).digest("base64url");
   return `${payload}.${sig}`;
 }
 
 export function verifySessionToken(token: string | undefined | null): SessionClaims | null {
+  const secret = getSessionSecret();
+  if (!secret) return null;
   if (!token || !token.includes(".")) return null;
   const parts = token.split(".");
   if (parts.length !== 2) return null;
   const [payload, sig] = parts;
   if (!payload || !sig) return null;
-  const expected = createHmac("sha256", SESSION_SECRET).update(payload).digest("base64url");
+  const expected = createHmac("sha256", secret).update(payload).digest("base64url");
   const sigBuf = Buffer.from(sig, "utf8");
   const expBuf = Buffer.from(expected, "utf8");
   if (sigBuf.length !== expBuf.length || !timingSafeEqual(sigBuf, expBuf)) {
@@ -145,13 +174,9 @@ export function parseValidRole(val: string | null | undefined): TradeRole | null
 }
 
 /**
- * Resolves the effective TradeRole for a request:
- * 1. If a valid HMAC-signed registered_account cookie is present, enforce its role strictly
- *    (clients cannot escalate privilege via x-trade-role header).
- * 2. If a valid HMAC-signed demo_persona cookie is present, return its role (allowing explicit
- *    x-trade-role only when matching demo persona switching).
- * 3. If no cookie is present and x-trade-role header is valid, use it for CLI/E2E sandbox calls.
- * 4. Otherwise fall back to least-privilege ("retailer") on mutating requests.
+ * Resolves the effective TradeRole strictly from the signed session cookie.
+ * On mutating write routes, `x-trade-role` may ONLY narrow a demo_persona session;
+ * it can NEVER escalate privilege or grant access without a valid session cookie.
  */
 export function resolveRequestRole(
   req: Request,
@@ -165,14 +190,17 @@ export function resolveRequestRole(
       return { role: session.role, session };
     }
     const headerRole = parseValidRole(req.headers.get("x-trade-role"));
-    return { role: headerRole ?? session.role, session };
+    if (headerRole && ROLE_PRIVILEGE_RANK[headerRole] < ROLE_PRIVILEGE_RANK[session.role]) {
+      return { role: headerRole, session };
+    }
+    return { role: session.role, session };
   }
 
-  const headerRole = parseValidRole(req.headers.get("x-trade-role"));
-  if (headerRole) {
-    return { role: headerRole, session: null };
-  }
   return { role: fallback, session: null };
+}
+
+export function resolveWriteRole(req: Request): { role: TradeRole; session: SessionClaims | null } {
+  return resolveRequestRole(req, "retailer");
 }
 
 export function buildSessionCookieHeader(token: string, maxAgeSec = 60 * 60 * 24 * 7): string {

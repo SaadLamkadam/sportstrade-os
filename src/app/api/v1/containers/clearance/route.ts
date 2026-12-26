@@ -1,6 +1,7 @@
+import { resolveWriteRole } from "@/lib/auth/session";
 import { z } from "zod";
 import { handleTradeRoute } from "@/lib/api/http";
-import { assertRolePermission, parseRoleHeader } from "@/lib/auth/rbac";
+import { assertRolePermission, } from "@/lib/auth/rbac";
 import { verifyCustomsClearanceGate } from "@/lib/domain/containerCustoms";
 import { appendAuditEntry } from "@/lib/domain/auditObservabilityFlags";
 import { buildPublicSnapshot, getTradeState } from "@/lib/store/tradeStore";
@@ -12,7 +13,7 @@ const BodySchema = z.object({
 
 export async function POST(req: Request) {
   return handleTradeRoute(req, "containers.clearance", async () => {
-    const role = parseRoleHeader(req.headers.get("x-trade-role"));
+    const { role } = resolveWriteRole(req);
     assertRolePermission(role, "containers:clear");
     const parsed = BodySchema.parse(await req.json());
     const state = getTradeState();

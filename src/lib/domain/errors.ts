@@ -134,4 +134,8 @@ export const ERROR_CATALOG = [
   { code: "ST-4002", status: 422, name: "VALIDATION_FAILED", meaning: "Request payload failed schema or numeric bounds validation." },
   { code: "ST-4008", status: 409, name: "DUPLICATE_ENTITY", meaning: "Duplicate SKU-size-color variant or container key already exists." },
   { code: "ST-4012", status: 409, name: "OPTIMISTIC_LOCK_CONFLICT", meaning: "Record was modified by another request (stale stateVersion). Refresh and retry." },
+  { code: "ST-4013", status: 413, name: "PAYLOAD_TOO_LARGE", meaning: "Request body exceeds maximum permitted size." },
+  { code: "ST-4029", status: 429, name: "RATE_LIMITED", meaning: "Too many mutating requests from this client. Wait and retry." },
+  { code: "ST-5002", status: 503, name: "AUTH_SECRET_NOT_CONFIGURED", meaning: "SPORTSTRADE_SESSION_SECRET is missing in production environment." },
+  { code: "ST-5003", status: 503, name: "BILLING_NOT_CONFIGURED", meaning: "Stripe keys or webhook secret are not configured; payment cannot be processed." },
 ] as const;

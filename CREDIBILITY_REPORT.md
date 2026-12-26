@@ -1,8 +1,8 @@
 # Repository Credibility Check Report
 
-> Generated deterministically by `npm run check:credibility` on 2026-12-26T06:20:43.601Z.
+> Generated deterministically by `npm run check:credibility` on 2026-12-26T06:48:52.936Z.
 
-## Overall Score: **100 / 100** (10/10 checks passed)
+## Overall Score: **100 / 100** (13/13 checks passed)
 
 | Check | Status | Detail |
 | :--- | :---: | :--- |
@@ -16,3 +16,6 @@
 | Zero legacy bs-panel dead CSS classes in pages | PASS | All pages use Bootstrap 5.3 cards |
 | Inventory UI shows On Hand, Reserved, Allocated, and Available | PASS | 4-bucket math visible in inventory/page.tsx |
 | RBAC denies inventory:write to retailer role | PASS | Confirmed in src/lib/auth/rbac.ts |
+| API routes never trust raw x-trade-role without signed session check | PASS | All API routes use signed session verification |
+| Stripe webhook fails closed (503) when STRIPE_WEBHOOK_SECRET is unset | PASS | Confirmed fail-closed 503 guard in src/app/api/saas/webhook/route.ts |
+| Central API handler enforces payload size cap and rate limit | PASS | Confirmed assertPayloadSize and assertWriteRateLimit in src/lib/api/http.ts |
