@@ -133,4 +133,5 @@ export const ERROR_CATALOG = [
   { code: "ST-3001", status: 422, name: "FRAUD_BLOCK_HOLD", meaning: "B2C checkout held by deterministic chargeback/size-sweep risk shield." },
   { code: "ST-4002", status: 422, name: "VALIDATION_FAILED", meaning: "Request payload failed schema or numeric bounds validation." },
   { code: "ST-4008", status: 409, name: "DUPLICATE_ENTITY", meaning: "Duplicate SKU-size-color variant or container key already exists." },
+  { code: "ST-4012", status: 409, name: "OPTIMISTIC_LOCK_CONFLICT", meaning: "Record was modified by another request (stale stateVersion). Refresh and retry." },
 ] as const;

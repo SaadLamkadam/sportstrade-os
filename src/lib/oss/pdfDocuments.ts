@@ -36,6 +36,20 @@ export interface PdfPoData {
   }>;
 }
 
+export interface PdfCreditNoteData {
+  creditNoteNo: string;
+  rmaId: string;
+  orderId: string;
+  sku: string;
+  size: string;
+  color: string;
+  quantity: number;
+  grade: string;
+  unitRefundEur: string;
+  totalRefundEur: string;
+  issuedAtUtc: string;
+}
+
 export function generateOrderInvoicePdfBytes(
   order: PdfOrderData,
   sellerEori = "MT99204100SYNTH",
@@ -91,6 +105,32 @@ export function generatePurchaseOrderPdfBytes(po: PdfPoData): Uint8Array {
       (Number(l.unitFobEur) * l.quantity).toFixed(2),
     ]),
   });
+
+  return new Uint8Array(doc.output("arraybuffer"));
+}
+
+export function generateCreditNotePdfBytes(
+  cn: PdfCreditNoteData,
+  sellerEori = "MT99204100SYNTH",
+): Uint8Array {
+  const doc = new jsPDF();
+  doc.setFontSize(16);
+  doc.text("SportsTrade OS - VAT Credit Note [SYNTHETIC]", 14, 18);
+  doc.setFontSize(10);
+  doc.text(`Seller EORI: ${sellerEori}`, 14, 26);
+  doc.text(`Credit Note: ${cn.creditNoteNo}   RMA: ${cn.rmaId}`, 14, 32);
+  doc.text(`Original Order: ${cn.orderId}   Issued: ${cn.issuedAtUtc}`, 14, 38);
+  doc.text(`Return Grade: ${cn.grade}`, 14, 44);
+
+  autoTable(doc, {
+    startY: 54,
+    head: [["SKU", "Size / Color", "Qty", "Unit Refund EUR", "Total Credit EUR"]],
+    body: [[cn.sku, `${cn.size} / ${cn.color}`, String(cn.quantity), cn.unitRefundEur, cn.totalRefundEur]],
+  });
+
+  const finalY = (doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 96;
+  doc.setFontSize(12);
+  doc.text(`Total Credit Issued: EUR ${cn.totalRefundEur}`, 120, finalY + 14);
 
   return new Uint8Array(doc.output("arraybuffer"));
 }

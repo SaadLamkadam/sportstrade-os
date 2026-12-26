@@ -148,6 +148,9 @@ export default function OrderDetailPage() {
               <Download size={16} aria-hidden="true" />
               <span>Download PDF invoice</span>
             </a>
+            <a href={`/api/v1/orders/${order.id}/label`} target="_blank" rel="noreferrer" className="btn btn-outline-secondary">
+              <span>Print 4x6 label</span>
+            </a>
             <Link href="/orders" className="btn btn-outline-secondary">
               <ArrowLeft size={16} aria-hidden="true" />
               <span>All orders</span>
@@ -323,7 +326,19 @@ export default function OrderDetailPage() {
                     <td className="num">{r.sku} ({r.size})</td>
                     <td className="num text-end">{r.quantity}</td>
                     <td>{r.reason}</td>
-                    <td><span className={`st-status ${r.status === "GRADED_CLOSED" ? "st-tone-teal" : "st-tone-amber"}`}>{r.status.replaceAll("_", " ")}</span></td>
+                    <td>
+                      <span className={`st-status ${r.status === "GRADED_CLOSED" ? "st-tone-teal" : "st-tone-amber"}`}>{r.status.replaceAll("_", " ")}</span>
+                      {r.status === "GRADED_CLOSED" && (
+                        <a
+                          href={`/api/v1/returns/${r.id}/credit-note.pdf`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="ms-2 small text-decoration-none"
+                        >
+                          PDF credit note
+                        </a>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

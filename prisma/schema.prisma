@@ -155,3 +155,44 @@ model FeatureFlag {
   targetRoles   String[]
   updatedAtUtc  DateTime @db.Timestamptz(6)
 }
+
+model StockTransferOrder {
+  id           String   @id @default(cuid())
+  transferCode String   @unique
+  tenantId     String   @default("default")
+  stateVersion Int      @default(1)
+  fromLocation String
+  toLocation   String
+  sku          String
+  size         String
+  color        String
+  quantity     Int
+  status       String
+  createdAtUtc DateTime @db.Timestamptz(6)
+  receivedAtUtc DateTime? @db.Timestamptz(6)
+}
+
+model BlindGrnReceipt {
+  id            String   @id @default(cuid())
+  grnCode       String   @unique
+  tenantId      String   @default("default")
+  poId          String
+  containerNo   String
+  expectedTotal Int
+  goodTotal     Int
+  damagedTotal  Int
+  shortageTotal Int
+  variancePct   Decimal  @db.Decimal(6, 2)
+  receivedAtUtc DateTime @db.Timestamptz(6)
+}
+
+model ArPaymentAllocation {
+  id            String   @id @default(cuid())
+  paymentCode   String   @unique
+  tenantId      String   @default("default")
+  accountCode   String
+  sepaReference String
+  amountEur     Decimal  @db.Decimal(19, 4)
+  liftedHold    Boolean  @default(false)
+  recordedAtUtc DateTime @db.Timestamptz(6)
+}

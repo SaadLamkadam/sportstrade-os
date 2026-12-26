@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Download, Search, X } from "lucide-react";
 
 export interface FilterConfig {
@@ -178,13 +178,56 @@ interface CrudModalProps {
 }
 
 export function CrudModal({ open, title, onClose, children, footer }: CrudModalProps) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
     if (!open) return;
+    openerRef.current = document.activeElement as HTMLElement | null;
+
+    const getFocusable = () => {
+      const root = dialogRef.current;
+      if (!root) return [] as HTMLElement[];
+      return Array.from(
+        root.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+    };
+
+    const timer = setTimeout(() => {
+      const list = getFocusable();
+      if (list.length > 0) list[0].focus();
+    }, 0);
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key === "Tab") {
+        const list = getFocusable();
+        if (list.length === 0) return;
+        const first = list[0];
+        const last = list[list.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("keydown", onKey);
+      if (openerRef.current && typeof openerRef.current.focus === "function") {
+        openerRef.current.focus();
+      }
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -199,7 +242,7 @@ export function CrudModal({ open, title, onClose, children, footer }: CrudModalP
       style={{ backgroundColor: "rgba(15, 23, 42, 0.55)" }}
     >
       <div className="modal-dialog modal-dialog-centered modal-lg">
-        <div className="modal-content shadow">
+        <div className="modal-content shadow" ref={dialogRef}>
           <div className="modal-header">
             <h2 className="modal-title h5 mb-0">{title}</h2>
             <button type="button" className="btn-close" aria-label="Close modal" onClick={onClose} />

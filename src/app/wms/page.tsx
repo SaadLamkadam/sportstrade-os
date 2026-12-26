@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRightLeft, MapPin, Plus, Route, ScanLine, Truck } from "lucide-react";
 import { ErpShell } from "@/components/ErpShell";
@@ -31,10 +31,71 @@ export default function WmsPage() {
     bay: 2,
   });
 
-  // Mobile scan state
+  // Mobile scan state + Web Audio feedback + hardware wedge scanner
   const [scanInput, setScanInput] = useState("");
   const [scanResult, setScanResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [scanErrors, setScanErrors] = useState<FieldValidationError[]>([]);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const wedgeBufRef = useRef<{ text: string; lastTs: number }>({ text: "", lastTs: 0 });
+
+  const playScanFeedback = (ok: boolean) => {
+    if (!soundEnabled || typeof window === "undefined") return;
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtx) {
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = ok ? "sine" : "sawtooth";
+        osc.frequency.setValueAtTime(ok ? 880 : 220, ctx.currentTime);
+        if (ok) osc.frequency.exponentialRampToValueAtTime(1320, ctx.currentTime + 0.08);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.14);
+      }
+      if ("vibrate" in navigator) {
+        navigator.vibrate(ok ? [40] : [80, 40, 80]);
+      }
+    } catch {
+      // Ignore audio autoplay blocks in headless browsers
+    }
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName ?? "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const now = Date.now();
+      if (now - wedgeBufRef.current.lastTs > 80) {
+        wedgeBufRef.current.text = "";
+      }
+      wedgeBufRef.current.lastTs = now;
+      if (e.key === "Enter" && wedgeBufRef.current.text.length >= 4) {
+        const code = wedgeBufRef.current.text;
+        wedgeBufRef.current.text = "";
+        setScanInput(code);
+        const match = (snap?.inventory ?? []).find(
+          (v) =>
+            v.sku.toUpperCase() === code.toUpperCase() ||
+            v.warehouseBin.toUpperCase() === code.toUpperCase() ||
+            (v.ean13 ?? "").toUpperCase() === code.toUpperCase(),
+        );
+        playScanFeedback(Boolean(match));
+        setScanResult(
+          match
+            ? { ok: true, message: `Wedge scan verified ${match.sku} (${match.size}) in ${match.warehouseBin}.` }
+            : { ok: false, message: `Wedge scan mismatch for "${code}".` },
+        );
+      } else if (e.key.length === 1) {
+        wedgeBufRef.current.text += e.key;
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snap?.inventory, soundEnabled]);
 
   const picks = snap?.wavePreview.orderedPicks ?? [];
   const rmas = snap?.rmas ?? [];
@@ -135,12 +196,14 @@ export default function WmsPage() {
         (v.ean13 ?? "").toUpperCase() === code,
     );
     if (!match) {
+      playScanFeedback(false);
       setScanResult({
         ok: false,
         message: `No matching SKU, EAN-13, or bin found for "${code}". Check the label and scan again.`,
       });
       return;
     }
+    playScanFeedback(true);
     setScanResult({
       ok: true,
       message: `Verified ${match.sku} (${match.size} / ${match.color}) in bin ${match.warehouseBin}. Ready to pick (${match.available} available).`,
@@ -502,6 +565,14 @@ export default function WmsPage() {
                       onClick={() => setScanInput("5350042100414")}
                     >
                       Use sample EAN-13
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary"
+                      aria-pressed={soundEnabled}
+                      onClick={() => setSoundEnabled((v) => !v)}
+                    >
+                      Sound feedback: {soundEnabled ? "On" : "Off"}
                     </button>
                   </div>
                 </form>
