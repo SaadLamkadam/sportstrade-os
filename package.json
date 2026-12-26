@@ -16,6 +16,7 @@
     "check:credibility": "tsx scripts/credibility-check.ts",
     "simulate:kpis": "tsx scripts/simulate-kpis.ts",
     "forecast:backtest": "tsx scripts/forecast-backtest.ts",
+    "check:perf": "tsx scripts/check-perf-budget.ts",
     "video:record": "tsx scripts/record-demo-video.ts"
   },
   "dependencies": {
